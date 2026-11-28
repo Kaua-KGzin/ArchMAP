@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import hashlib
 import json
 import logging
@@ -22,8 +23,31 @@ _MAX_CACHE_BYTES = 256 * 1024 * 1024
 _REPORT_SCHEMA = 5
 
 
+@dataclasses.dataclass(frozen=True)
+class ProjectScan:
+    """The discovery and stats behind a stat fingerprint.
+
+    ``parse_project`` takes it on a cache miss instead of walking and
+    stat'ing the project again. ``source_files`` is ``discover_source_files``'s
+    result, ``test_files`` is ``discover_test_files``'s (file id -> path,
+    nothing excluded) and ``stats`` holds each file's ``stat`` (absent when it
+    failed). The stats are older than any read made from them, so a file
+    edited in between looks changed next run, never unchanged.
+    """
+
+    fingerprint: str
+    source_files: list[Path]
+    test_files: dict[str, Path]
+    stats: dict[Path, os.stat_result]
+
+
 def compute_fingerprint(project_root: Path, config: Any) -> str:
-    """Compute a stable fingerprint for cache invalidation.
+    """Compute a stable fingerprint for cache invalidation (``scan_project``)."""
+    return scan_project(project_root, config).fingerprint
+
+
+def scan_project(project_root: Path, config: Any) -> ProjectScan:
+    """Discover and stat the project's source and test files; fingerprint them.
 
     The fingerprint encodes the project config and the mtime+size of every
     source file so that any change — including config edits or file additions
@@ -52,30 +76,36 @@ def compute_fingerprint(project_root: Path, config: Any) -> str:
     gitignore = (
         bool(analysis.get("respect_gitignore", True)) if isinstance(analysis, dict) else False
     )
-    source_files = sorted(
-        discover_source_files(project_root, ignore_dirs or None, respect_gitignore=gitignore)
+    discovered = discover_source_files(
+        project_root, ignore_dirs or None, respect_gitignore=gitignore
     )
+    source_files = sorted(discovered)
     # Test files feed metrics.testMapping, so they are inputs too.
     from archmap.core.analyzer.test_mapping import discover_test_files
 
-    source_set = set(source_files)
-    source_files += sorted(
-        p
-        for p in discover_test_files(project_root, analysis if isinstance(analysis, dict) else None)
-        .values()
-        if p not in source_set
+    test_files = discover_test_files(
+        project_root, analysis if isinstance(analysis, dict) else None
     )
+    source_set = set(source_files)
+    source_files += sorted(p for p in test_files.values() if p not in source_set)
+    stats: dict[Path, os.stat_result] = {}
     file_meta_parts: list[str] = []
     for f in source_files:
         try:
             stat = f.stat()
             rel = f.relative_to(project_root).as_posix()
             file_meta_parts.append(f"{rel}:{stat.st_mtime_ns}:{stat.st_size}")
+            stats[f] = stat
         except OSError:
             continue
 
     combined = config_blob + "\n" + "\n".join(file_meta_parts)
-    return hashlib.sha256(combined.encode("utf-8", errors="replace")).hexdigest()
+    return ProjectScan(
+        fingerprint=hashlib.sha256(combined.encode("utf-8", errors="replace")).hexdigest(),
+        source_files=discovered,
+        test_files=test_files,
+        stats=stats,
+    )
 
 
 def _without_time_budget(config: Any) -> Any:

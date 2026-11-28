@@ -98,3 +98,87 @@ def test_unchanged_run_reads_cache_file_once(
     reads = _count_cache_reads(monkeypatch)
     analyze_project(project)
     assert len(reads) == 1
+
+
+def _count_walks(monkeypatch: pytest.MonkeyPatch, root: Path) -> list[str]:
+    import os
+
+    walks: list[str] = []
+    real_walk = os.walk
+
+    def walk(top: Any, *args: Any, **kwargs: Any) -> Any:
+        if Path(top).resolve() == root.resolve():
+            walks.append(str(top))
+        return real_walk(top, *args, **kwargs)
+
+    monkeypatch.setattr(os, "walk", walk)
+    return walks
+
+
+def _count_stats(monkeypatch: pytest.MonkeyPatch, paths: set[Path]) -> list[Path]:
+    calls: list[Path] = []
+    real_stat = Path.stat
+
+    def stat(self: Path, *args: Any, **kwargs: Any) -> Any:
+        if self.resolve() in paths:
+            calls.append(self.resolve())
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat)
+    return calls
+
+
+def test_miss_reuses_the_fingerprint_discovery(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a miss, parse_project neither walks the tree nor stats files again."""
+    analyze_project(project)
+    with (project / "app" / "b.py").open("a", encoding="utf-8") as handle:
+        handle.write("# only a comment\n")
+    files = {
+        (project / rel).resolve()
+        for rel in ("app/__init__.py", "app/a.py", "app/b.py", "tests/test_a.py")
+    }
+    walks = _count_walks(monkeypatch, project)
+    stats = _count_stats(monkeypatch, files)
+    report = analyze_project(project)
+    assert report["metrics"]["analysisQuality"]["incremental"]["filesParsed"] == 1
+    assert len(walks) == 2  # the fingerprint's source and test discovery, nothing more
+    assert sorted(stats) == sorted(files)  # one stat per source and test file
+
+
+def test_parse_with_scan_equals_parse_without(tmp_path: Path) -> None:
+    from archmap.cache import scan_project
+    from archmap.core.incremental.file_index import FileIndex
+    from archmap.core.parser import parse_project
+
+    root = tmp_path / "proj"
+    _write_project(root)
+    (root / "app" / "big.py").write_text("x = 1\n" * 40, encoding="utf-8")  # oversized
+    (root / "app" / "bad.py").write_bytes(b"\xff\xfe\x00broken")  # undecodable
+    (root / "tests" / "test_big.py").write_text("y = 2\n" * 40, encoding="utf-8")
+    config = load_project_config(root)
+    config["analysis"]["max_file_size_bytes"] = 100
+
+    def run(use_scan: bool) -> dict[str, Any]:
+        scan = scan_project(root, config) if use_scan else None
+        result = dict(parse_project(root, config=config, index=FileIndex("env"), scan=scan))
+        result["diagnostics"] = {
+            k: v for k, v in result["diagnostics"].items() if k != "timingsMs"
+        }
+        return result
+
+    with_scan, without = run(True), run(False)
+    assert with_scan == without
+    assert with_scan["diagnostics"]["oversized"] == ["app/big.py"]
+    assert with_scan["diagnostics"]["decodeErrors"] == ["app/bad.py"]
+
+
+def test_compute_fingerprint_is_the_scan_fingerprint(project: Path) -> None:
+    from archmap.cache import scan_project
+
+    config = load_project_config(project)
+    scan = scan_project(project, config)
+    assert scan.fingerprint == compute_fingerprint(project, config)
+    assert [p.name for p in scan.source_files] == ["__init__.py", "a.py", "b.py"]
+    assert list(scan.test_files) == ["tests/test_a.py"]

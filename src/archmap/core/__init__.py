@@ -7,11 +7,12 @@ from pathlib import Path
 from typing import Any
 
 from archmap.cache import (
-    compute_fingerprint,
+    ProjectScan,
     load_cache_payload,
     report_for_fingerprint,
     report_for_input_key,
     save_cached_report,
+    scan_project,
 )
 from archmap.config import load_project_config
 from archmap.core.analyzer.dependency_graph import analyze_graph
@@ -67,12 +68,15 @@ def analyze_project(
     use_cache = use_cache and bool(config["analysis"]["cache"])
     fingerprint = ""
     index: FileIndex | None = None
+    scan: ProjectScan | None = None
     # cache.json, read once: the fast path and the input-key lookup share it.
     payload: dict | None = None
     if use_cache:
         # Fast path, one entry for every budget: only full reports are ever written.
         started = time.perf_counter()
-        fingerprint = compute_fingerprint(project_root, config)
+        # The scan's discovery and stats are reused by parse_project on a miss.
+        scan = scan_project(project_root, config)
+        fingerprint = scan.fingerprint
         payload = load_cache_payload(project_root)
         cached = report_for_fingerprint(project_root, payload, fingerprint)
         if cached is not None:
@@ -107,6 +111,7 @@ def analyze_project(
         on_file_done=on_done,
         on_discovered=on_discovered,
         index=index,
+        scan=scan,
     )
     input_key: str | None = None
     resolver_inputs = parsed_project.get("resolverInputs")

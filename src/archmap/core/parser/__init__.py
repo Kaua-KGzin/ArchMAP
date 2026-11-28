@@ -11,7 +11,7 @@ from typing import Any, NotRequired, TypedDict, TypeVar, cast
 
 __all__ = ["CACHEABLE_PARSERS", "IncrementalStats", "ParsedFile", "ParsedProject", "parse_project"]
 
-from archmap.cache import file_stamp
+from archmap.cache import ProjectScan, file_stamp
 from archmap.core.analyzer.quality import ParseDiagnostics, empty_diagnostics
 from archmap.core.incremental.file_index import FileIndex, IndexEntry, Lookup
 from archmap.core.parser import plugins as plugins  # noqa: F401
@@ -210,6 +210,7 @@ def parse_project(
     on_file_done: Callable[[], None] | None = None,
     on_discovered: Callable[[int], None] | None = None,
     index: FileIndex | None = None,
+    scan: ProjectScan | None = None,
 ) -> ParsedProject:
     """Parse every source file of a project and resolve its imports.
 
@@ -218,6 +219,10 @@ def parse_project(
     the index is updated in memory (saving it is the caller's job), and the
     result carries ``incremental`` stats. The index is ignored for
     ``virtual_files``, which have no on-disk identity.
+
+    ``scan`` (index path only) is ``scan_project``'s discovery for the same
+    root and ``config``: its file lists and stats are used instead of walking
+    and stat'ing the project again.
     """
     import concurrent.futures
     import logging
@@ -247,6 +252,7 @@ def parse_project(
             config,
             diagnostics,
             lambda file_id, path, st: _read_with_index(active_index, file_id, path, st),
+            scan=scan,
         )
         file_ids = set(lookups)
     discovered_at = time.perf_counter()
@@ -390,6 +396,7 @@ def parse_project(
             index=index,
             test_lookups=test_lookups,
             parsed_ids=parsed_ids,
+            scan=scan if index is not None else None,
         )
     if index is not None:
         project["resolverInputs"] = dict(sorted(resolver_inputs.items()))
@@ -412,6 +419,7 @@ def _parse_test_files(
     index: FileIndex | None = None,
     test_lookups: dict[str, Lookup] | None = None,
     parsed_ids: list[str] | None = None,
+    scan: ProjectScan | None = None,
 ) -> list[TestFile]:
     """Test files outside the graph (``tests/`` is ignored), with their imports.
 
@@ -424,6 +432,7 @@ def _parse_test_files(
     With ``index``, test files go through it like source files (their ids
     never collide with source ids); each lookup is recorded in
     ``test_lookups`` and each file actually parsed in ``parsed_ids``.
+    ``scan`` supplies the test files and their stats instead of a new walk.
     """
     from archmap.config import DEFAULT_MAX_FILE_SIZE_BYTES
     from archmap.core.analyzer.test_mapping import discover_test_files
@@ -433,16 +442,23 @@ def _parse_test_files(
     contents: dict[str, str] = {}
     lookups = test_lookups if test_lookups is not None else {}
     parsed = parsed_ids if parsed_ids is not None else []
-    for file_id, path in discover_test_files(project_root, analysis, exclude=file_ids).items():
+    if scan is not None:
+        found = {fid: p for fid, p in scan.test_files.items() if fid not in file_ids}
+    else:
+        found = discover_test_files(project_root, analysis, exclude=file_ids)
+    for file_id, path in found.items():
         if not registry.get_language_by_ext(path.suffix.lower()):
             continue
         try:
-            if max_size > 0 and path.stat().st_size > max_size:
+            st = scan.stats.get(path) if scan is not None else None
+            if st is None and max_size > 0:
+                st = path.stat()
+            if st is not None and max_size > 0 and st.st_size > max_size:
                 continue
             if index is None:
                 contents[file_id] = path.read_text(encoding="utf-8-sig")
             else:
-                lookups[file_id] = _read_with_index(index, file_id, path)
+                lookups[file_id] = _read_with_index(index, file_id, path, st)
         except (UnicodeDecodeError, OSError):
             continue
 
@@ -536,11 +552,13 @@ def _read_discovered(
     config: Any,
     diag: ParseDiagnostics,
     read: Callable[[str, Path, os.stat_result | None], _Read],
+    scan: ProjectScan | None = None,
 ) -> dict[str, _Read]:
     """Discover the project's source files and ``read`` each one (file id -> result).
 
     ``read`` gets the ``stat`` taken for the size check (``None`` when there
     is no size limit), so a caller comparing stats need not take another.
+    With ``scan``, its source list and stats replace discovery and the stat.
 
     ``read`` may raise ``OSError`` / ``UnicodeDecodeError``; the file is then
     recorded under ``decodeErrors``. Oversized files (by ``stat``) are never
@@ -560,19 +578,25 @@ def _read_discovered(
 
     # Size filtering happens here rather than in discover_source_files so that
     # skipped files are counted instead of silently vanishing from the graph.
-    paths = discover_source_files(
-        project_root,
-        extra_ignored_dirs=extra_ignored_dirs,
-        respect_gitignore=respect_gitignore,
-    )
+    if scan is not None:
+        paths = scan.source_files
+    else:
+        paths = discover_source_files(
+            project_root,
+            extra_ignored_dirs=extra_ignored_dirs,
+            respect_gitignore=respect_gitignore,
+        )
+    stats = scan.stats if scan is not None else {}
     file_ids = [to_file_id(project_root, p) for p in paths]
 
     def _read(item: tuple[str, Path]) -> object:
         """``read`` result; ``_OVERSIZED`` when too big; ``None`` when unreadable."""
         file_id, file_path = item
         try:
-            st = file_path.stat() if max_file_size_bytes > 0 else None
-            if st is not None and st.st_size > max_file_size_bytes:
+            st = stats.get(file_path)
+            if st is None and max_file_size_bytes > 0:
+                st = file_path.stat()
+            if st is not None and max_file_size_bytes > 0 and st.st_size > max_file_size_bytes:
                 return _OVERSIZED
             return read(file_id, file_path, st)
         except (UnicodeDecodeError, OSError):
