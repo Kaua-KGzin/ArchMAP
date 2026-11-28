@@ -13,8 +13,9 @@ logger = logging.getLogger(__name__)
 
 _CACHE_DIR = ".archmap"
 _CACHE_FILE = "cache.json"
-# Hard cap: refuse to write cache files larger than 50 MB to prevent disk exhaustion.
-_MAX_CACHE_BYTES = 50 * 1024 * 1024
+# Hard cap: refuse to write or read cache files larger than 256 MB (disk exhaustion).
+# A 20,000-file report is ~42 MB, so a lower cap silently ends reuse on big projects.
+_MAX_CACHE_BYTES = 256 * 1024 * 1024
 # Bump when an analysis change must invalidate reports cached by the same version.
 # 4: capped impactedFiles (impactedFilesTruncated) and the soft time budget.
 # 5: incremental analysis (analysisQuality.incremental, the analysis-input key).

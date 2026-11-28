@@ -1,0 +1,55 @@
+"""Report cache (``.archmap/cache.json``): size cap, one load per run, shared discovery."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import archmap.cache as cache
+from archmap.cache import compute_fingerprint, load_cached_report, save_cached_report
+from archmap.config import load_project_config
+from archmap.core import analyze_project
+
+CACHE_PATH = Path(".archmap") / "cache.json"
+
+
+def _write_project(root: Path) -> None:
+    (root / "app").mkdir(parents=True)
+    (root / "app" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "app" / "a.py").write_text("from app import b\n\ndef fa(): pass\n", encoding="utf-8")
+    (root / "app" / "b.py").write_text("import os\n\ndef fb(): pass\n", encoding="utf-8")
+    (root / "tests").mkdir()
+    (root / "tests" / "test_a.py").write_text(
+        "from app import a\n\ndef test_a(): pass\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    root = tmp_path / "proj"
+    _write_project(root)
+    return root
+
+
+def test_report_cache_cap_is_256_mb() -> None:
+    # At 20,000 files the report is ~42 MB: a 50 MB cap silently ended reuse
+    # for larger projects.
+    assert cache._MAX_CACHE_BYTES == 256 * 1024 * 1024
+
+
+def test_report_over_the_cap_is_neither_written_nor_read(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = load_project_config(project)
+    report = analyze_project(project, use_cache=False)
+    fingerprint = compute_fingerprint(project, config)
+    save_cached_report(project, fingerprint, report)
+    size = (project / CACHE_PATH).stat().st_size
+    assert load_cached_report(project, fingerprint) is not None
+
+    monkeypatch.setattr(cache, "_MAX_CACHE_BYTES", size - 1)
+    assert load_cached_report(project, fingerprint) is None  # over the cap: ignored
+    (project / CACHE_PATH).unlink()
+    save_cached_report(project, fingerprint, report)
+    assert not (project / CACHE_PATH).exists()  # over the cap: not written
