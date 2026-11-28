@@ -10,6 +10,7 @@ from typing import Any, NotRequired, TypedDict, TypeVar, cast
 
 __all__ = ["CACHEABLE_PARSERS", "IncrementalStats", "ParsedFile", "ParsedProject", "parse_project"]
 
+from archmap.cache import file_stamp
 from archmap.core.analyzer.quality import ParseDiagnostics, empty_diagnostics
 from archmap.core.incremental.file_index import FileIndex, IndexEntry, Lookup
 from archmap.core.parser import plugins as plugins  # noqa: F401
@@ -123,6 +124,10 @@ class ParsedProject(TypedDict):
     diagnostics: NotRequired[ParseDiagnostics]
     testFiles: NotRequired[list[TestFile]]
     incremental: NotRequired[IncrementalStats]
+    # Non-source files resolution looked up (go.mod, tsconfig.json, ...), even
+    # absent ones, with their stat stamp when read: inputs of the report the
+    # stat fingerprint does not cover. Present only when an index was used.
+    resolverInputs: NotRequired[dict[str, list[int] | None]]
 
 
 class _CachedParseFailure(Exception):
@@ -244,11 +249,17 @@ def parse_project(
     if on_discovered is not None:
         on_discovered(len(file_ids))
 
+    resolver_inputs: dict[str, list[int] | None] = {}
+
     def get_file_content(path: str) -> str | None:
         if virtual_files is not None:
             return virtual_files.get(path)
+        content_path = project_root / path
+        if path not in file_ids and path not in resolver_inputs:
+            # Stamped before the read: a file edited meanwhile looks changed
+            # next run, never unchanged. Dict assignment is thread-safe.
+            resolver_inputs[path] = file_stamp(content_path)
         try:
-            content_path = project_root / path
             if content_path.is_file():
                 return content_path.read_text(encoding="utf-8")
         except OSError:
@@ -377,6 +388,7 @@ def parse_project(
             parsed_ids=parsed_ids,
         )
     if index is not None:
+        project["resolverInputs"] = dict(sorted(resolver_inputs.items()))
         seen = {**lookups, **test_lookups}
         project["incremental"] = {
             "filesTotal": len(seen),

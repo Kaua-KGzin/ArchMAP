@@ -52,6 +52,7 @@ def _python_project(root: Path) -> None:
 def _without_timings(result: dict[str, Any]) -> dict[str, Any]:
     out = dict(result)
     out.pop("incremental", None)
+    out.pop("resolverInputs", None)  # index-only bookkeeping, tested below
     diagnostics = dict(out["diagnostics"])
     diagnostics.pop("timingsMs", None)
     out["diagnostics"] = diagnostics
@@ -215,3 +216,22 @@ def test_without_index_is_unchanged(tmp_path):
     assert _without_timings(dict(plain)) == _without_timings(dict(indexed))
     assert plain["diagnostics"]["oversized"] == ["big.py"]
     assert plain["diagnostics"]["decodeErrors"] == ["latin.py"]
+
+
+def test_resolver_inputs_are_recorded(tmp_path):
+    _write(tmp_path, "go.mod", "module example.com/app\n")
+    _write(tmp_path, "core/run.go", "package core\n")
+    _write(tmp_path, "app/app.go", 'package app\n\nimport "example.com/app/core"\n')
+    _write(tmp_path, "web/main.ts", "import { x } from '@lib/x';\n")
+
+    result = parse_project(tmp_path, config={}, index=FileIndex(ENV))
+
+    inputs = result["resolverInputs"]
+    stat = (tmp_path / "go.mod").stat()
+    assert inputs["go.mod"] == [stat.st_mtime_ns, stat.st_size]
+    # Looked up but absent: creating it later must count as a change.
+    assert inputs["web/tsconfig.json"] is None
+    assert inputs["tsconfig.json"] is None
+    # Source files are covered by the stat fingerprint already.
+    assert not set(inputs) & {"core/run.go", "app/app.go", "web/main.ts"}
+    assert "resolverInputs" not in parse_project(tmp_path, config={})

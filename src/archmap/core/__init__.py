@@ -105,6 +105,7 @@ def analyze_project(
         index=index,
     )
     input_key: str | None = None
+    resolver_inputs = parsed_project.get("resolverInputs")
     if index is not None:
         # Per-file facts: kept even when the budget later reduces the report.
         index.save(project_root)
@@ -117,7 +118,9 @@ def analyze_project(
             quality["timingsMs"] = dict(diagnostics.get("timingsMs", {}))
             quality["incremental"] = _incremental(parsed_project, reused=True)
             report = stamp_full_report(reused, budget)
-            save_cached_report(project_root, fingerprint, report, input_key)
+            save_cached_report(
+                project_root, fingerprint, report, input_key, resolver_inputs
+            )
             return report
 
     if progress is not None:
@@ -151,7 +154,9 @@ def analyze_project(
         )
         # Reduced data must never be served to a later run.
         if not budget.reductions:
-            save_cached_report(project_root, fingerprint, report, input_key)
+            save_cached_report(
+                project_root, fingerprint, report, input_key, resolver_inputs
+            )
 
     return report
 

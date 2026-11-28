@@ -91,9 +91,48 @@ def _without_time_budget(config: Any) -> Any:
     return {**config, "analysis": {**analysis, "limits": trimmed_limits}}
 
 
+def file_stamp(path: Path) -> list[int] | None:
+    """``[mtime_ns, size]`` of a regular file, ``None`` when there is none."""
+    try:
+        stat = path.stat()
+    except (OSError, ValueError):
+        return None
+    if not path.is_file():
+        return None
+    return [stat.st_mtime_ns, stat.st_size]
+
+
+def _resolver_inputs_unchanged(project_root: Path, recorded: Any) -> bool:
+    """Whether every non-source file resolution read still has its stamp.
+
+    The stat fingerprint covers source and test files only; ``go.mod``,
+    ``tsconfig.json`` or ``composer.json`` (present or not) change edges too.
+    A missing or malformed record is a miss.
+    """
+    if not isinstance(recorded, dict):
+        return False
+    for rel, stamp in recorded.items():
+        if not isinstance(rel, str) or not (
+            stamp is None
+            or (
+                isinstance(stamp, list)
+                and len(stamp) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) for v in stamp)
+            )
+        ):
+            return False
+        if file_stamp(project_root / rel) != stamp:
+            return False
+    return True
+
+
 def load_cached_report(project_root: Path, fingerprint: str) -> dict | None:
-    """Return the cached report if the stat fingerprint matches, otherwise None."""
-    return _load_report(project_root, "fingerprint", fingerprint)
+    """Return the cached report if the stat fingerprint matches, otherwise None.
+
+    The non-source files resolution read when the report was stored must be
+    unchanged as well.
+    """
+    return _load_report(project_root, "fingerprint", fingerprint, check_resolver_inputs=True)
 
 
 def load_cached_report_by_input(project_root: Path, input_key: str) -> dict | None:
@@ -101,7 +140,9 @@ def load_cached_report_by_input(project_root: Path, input_key: str) -> dict | No
     return _load_report(project_root, "inputKey", input_key)
 
 
-def _load_report(project_root: Path, field: str, expected: str) -> dict | None:
+def _load_report(
+    project_root: Path, field: str, expected: str, *, check_resolver_inputs: bool = False
+) -> dict | None:
     """The stored report when ``field`` equals ``expected``; any bad cache is a miss.
 
     ``projectRoot`` is not an analysis input, so it is re-stamped with the
@@ -121,6 +162,11 @@ def _load_report(project_root: Path, field: str, expected: str) -> dict | None:
         return None
     if not isinstance(data, dict) or data.get(field) != expected:
         return None
+    if check_resolver_inputs and not _resolver_inputs_unchanged(
+        project_root, data.get("resolverInputs")
+    ):
+        logger.debug("a resolver input changed, report cache not served")
+        return None
     report = data.get("report")
     metrics = report.get("metrics") if isinstance(report, dict) else None
     quality = metrics.get("analysisQuality") if isinstance(metrics, dict) else None
@@ -132,9 +178,16 @@ def _load_report(project_root: Path, field: str, expected: str) -> dict | None:
 
 
 def save_cached_report(
-    project_root: Path, fingerprint: str, report: dict, input_key: str | None = None
+    project_root: Path,
+    fingerprint: str,
+    report: dict,
+    input_key: str | None = None,
+    resolver_inputs: dict[str, list[int] | None] | None = None,
 ) -> None:
     """Persist the report with its stat fingerprint and analysis-input key.
+
+    ``resolver_inputs`` (non-source path -> ``file_stamp`` when read) must
+    still match for the fingerprint to serve the report.
 
     Never raises: a cache that cannot be written only costs the next run time.
     """
@@ -142,7 +195,12 @@ def save_cached_report(
     tmp_name: str | None = None
     try:
         payload = json.dumps(
-            {"fingerprint": fingerprint, "inputKey": input_key, "report": report}
+            {
+                "fingerprint": fingerprint,
+                "inputKey": input_key,
+                "resolverInputs": resolver_inputs or {},
+                "report": report,
+            }
         ).encode("utf-8")
         if len(payload) > _MAX_CACHE_BYTES:
             logger.debug("report cache over size cap, not written")

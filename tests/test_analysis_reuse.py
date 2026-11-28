@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
 import shutil
 from pathlib import Path
@@ -208,3 +209,51 @@ def test_parallel_parse_failures_are_sorted(
     assert len(runs[0]) == 8
     assert all(run == runs[0] for run in runs)
     assert runs[0] == sorted(runs[0], key=lambda item: (item["file"], item["error"]))
+
+
+def _write_go_project(root: Path) -> None:
+    (root / "core").mkdir(parents=True)
+    (root / "app").mkdir()
+    (root / "go.mod").write_text("module example.com/shop\n", encoding="utf-8")
+    (root / "core" / "core.go").write_text("package core\n", encoding="utf-8")
+    (root / "app" / "app.go").write_text(
+        'package app\n\nimport "example.com/shop/core"\n', encoding="utf-8"
+    )
+
+
+def test_resolver_config_edit_misses_fast_path(tmp_path: Path) -> None:
+    # go.mod is not a source file, but resolution reads it: editing it must
+    # not serve the stored report.
+    _write_go_project(tmp_path)
+    analyze_project(tmp_path)
+    (tmp_path / "go.mod").write_text("module example.com/renamed\n", encoding="utf-8")
+
+    report = analyze_project(tmp_path)
+    assert report["metrics"]["analysisQuality"]["incremental"]["filesParsed"] == 0
+    assert _normalized(report) == _normalized(analyze_project(tmp_path, use_cache=False))
+
+
+def test_new_resolver_config_misses_fast_path(tmp_path: Path) -> None:
+    # A tsconfig.json that did not exist was looked up too: creating it counts.
+    (tmp_path / "src" / "lib").mkdir(parents=True)
+    (tmp_path / "src" / "lib" / "run.ts").write_text("export const run = 1;\n", encoding="utf-8")
+    (tmp_path / "src" / "main.ts").write_text(
+        "import { run } from '@lib/run';\n", encoding="utf-8"
+    )
+    first = analyze_project(tmp_path)
+    (tmp_path / "tsconfig.json").write_text(
+        '{"compilerOptions": {"paths": {"@lib/*": ["src/lib/*"]}}}', encoding="utf-8"
+    )
+
+    report = analyze_project(tmp_path)
+    assert _normalized(report) != _normalized(first)
+    assert _normalized(report) == _normalized(analyze_project(tmp_path, use_cache=False))
+
+
+def test_cache_without_resolver_inputs_misses_fast_path(project: Path) -> None:
+    analyze_project(project)
+    data = json.loads((project / CACHE_PATH).read_text(encoding="utf-8"))
+    data.pop("resolverInputs")
+    (project / CACHE_PATH).write_text(json.dumps(data), encoding="utf-8")
+    config = load_project_config(project)
+    assert load_cached_report(project, compute_fingerprint(project, config)) is None
