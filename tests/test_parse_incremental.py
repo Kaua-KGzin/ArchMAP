@@ -235,3 +235,23 @@ def test_resolver_inputs_are_recorded(tmp_path):
     # Source files are covered by the stat fingerprint already.
     assert not set(inputs) & {"core/run.go", "app/app.go", "web/main.ts"}
     assert "resolverInputs" not in parse_project(tmp_path, config={})
+
+
+def test_read_pass_stats_each_source_file_once(tmp_path, monkeypatch):
+    """The size check's ``stat`` is the one the index fast path compares."""
+    _python_project(tmp_path)
+    _run(tmp_path, FileIndex(ENV))
+    index = _reload(tmp_path)
+    sources = {(tmp_path / rel).resolve() for rel in ("pkg/__init__.py", "pkg/a.py", "pkg/b.py")}
+    calls: list[Path] = []
+    real_stat = Path.stat
+
+    def counting_stat(self, *args, **kwargs):
+        if self.resolve() in sources:
+            calls.append(self.resolve())
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", counting_stat)
+    result = parse_project(tmp_path, index=index)
+    assert result["incremental"]["filesRead"] == 0
+    assert sorted(calls) == sorted(sources)

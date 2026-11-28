@@ -197,8 +197,10 @@ class FileIndex:
             return False
         return entry.mtime_ns >= self._saved_at_ns - RACY_WINDOW_NS
 
-    def lookup(self, file_id: str, path: Path) -> Lookup:
-        st = path.stat()
+    def lookup(self, file_id: str, path: Path, st: os.stat_result | None = None) -> Lookup:
+        """Stored entry when ``path``'s stat (``st``, or a fresh one) still matches, else a read."""
+        if st is None:
+            st = path.stat()
         size, mtime_ns = st.st_size, st.st_mtime_ns
         entry = self._files.get(file_id)
         if (

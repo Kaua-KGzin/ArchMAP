@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 import weakref
@@ -147,13 +148,17 @@ def _parser_for(file_id: str) -> Any:
     return registry.get_parser(language) if language else None
 
 
-def _read_with_index(index: FileIndex, file_id: str, path: Path) -> Lookup:
+def _read_with_index(
+    index: FileIndex, file_id: str, path: Path, st: os.stat_result | None = None
+) -> Lookup:
     """Index lookup for files a cacheable parser handles; a plain read otherwise.
 
-    Raises ``OSError`` / ``UnicodeDecodeError`` exactly like ``read_text``.
+    ``st`` is a ``stat`` of ``path`` the caller already took, reused by the
+    index fast path. Raises ``OSError`` / ``UnicodeDecodeError`` exactly like
+    ``read_text``.
     """
     if _is_cacheable(_parser_for(file_id)):
-        return index.lookup(file_id, path)
+        return index.lookup(file_id, path, st)
     text = path.read_text(encoding="utf-8-sig")
     return Lookup(None, text, 0, 0, None)
 
@@ -216,7 +221,6 @@ def parse_project(
     """
     import concurrent.futures
     import logging
-    import os
     import time
 
     logger = logging.getLogger(__name__)
@@ -242,7 +246,7 @@ def parse_project(
             project_root,
             config,
             diagnostics,
-            lambda file_id, path: _read_with_index(active_index, file_id, path),
+            lambda file_id, path, st: _read_with_index(active_index, file_id, path, st),
         )
         file_ids = set(lookups)
     discovered_at = time.perf_counter()
@@ -516,7 +520,10 @@ def _load_source_map(
         return source_map
 
     return _read_discovered(
-        project_root, config, diag, lambda _file_id, path: path.read_text(encoding="utf-8-sig")
+        project_root,
+        config,
+        diag,
+        lambda _file_id, path, _st: path.read_text(encoding="utf-8-sig"),
     )
 
 
@@ -528,9 +535,12 @@ def _read_discovered(
     project_root: Path,
     config: Any,
     diag: ParseDiagnostics,
-    read: Callable[[str, Path], _Read],
+    read: Callable[[str, Path, os.stat_result | None], _Read],
 ) -> dict[str, _Read]:
     """Discover the project's source files and ``read`` each one (file id -> result).
+
+    ``read`` gets the ``stat`` taken for the size check (``None`` when there
+    is no size limit), so a caller comparing stats need not take another.
 
     ``read`` may raise ``OSError`` / ``UnicodeDecodeError``; the file is then
     recorded under ``decodeErrors``. Oversized files (by ``stat``) are never
@@ -561,9 +571,10 @@ def _read_discovered(
         """``read`` result; ``_OVERSIZED`` when too big; ``None`` when unreadable."""
         file_id, file_path = item
         try:
-            if max_file_size_bytes > 0 and file_path.stat().st_size > max_file_size_bytes:
+            st = file_path.stat() if max_file_size_bytes > 0 else None
+            if st is not None and st.st_size > max_file_size_bytes:
                 return _OVERSIZED
-            return read(file_id, file_path)
+            return read(file_id, file_path, st)
         except (UnicodeDecodeError, OSError):
             return None
 
