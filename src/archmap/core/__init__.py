@@ -8,8 +8,9 @@ from typing import Any
 
 from archmap.cache import (
     compute_fingerprint,
-    load_cached_report,
-    load_cached_report_by_input,
+    load_cache_payload,
+    report_for_fingerprint,
+    report_for_input_key,
     save_cached_report,
 )
 from archmap.config import load_project_config
@@ -66,11 +67,14 @@ def analyze_project(
     use_cache = use_cache and bool(config["analysis"]["cache"])
     fingerprint = ""
     index: FileIndex | None = None
+    # cache.json, read once: the fast path and the input-key lookup share it.
+    payload: dict | None = None
     if use_cache:
         # Fast path, one entry for every budget: only full reports are ever written.
         started = time.perf_counter()
         fingerprint = compute_fingerprint(project_root, config)
-        cached = load_cached_report(project_root, fingerprint)
+        payload = load_cache_payload(project_root)
+        cached = report_for_fingerprint(project_root, payload, fingerprint)
         if cached is not None:
             return _serve_fast_path(cached, budget, time.perf_counter() - started)
         index = FileIndex.load(project_root, environment_key(config))
@@ -110,7 +114,8 @@ def analyze_project(
         # Per-file facts: kept even when the budget later reduces the report.
         index.save(project_root)
         input_key = analysis_input_key(parsed_project, config)
-        reused = load_cached_report_by_input(project_root, input_key)
+        reused = report_for_input_key(project_root, payload, input_key)
+        payload = None  # not needed past this point: let a full analysis reclaim it
         if reused is not None:
             quality = reused["metrics"]["analysisQuality"]
             # Only this run's stages: the stored analysis timings are not current.

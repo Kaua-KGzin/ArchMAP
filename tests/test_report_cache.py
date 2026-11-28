@@ -53,3 +53,48 @@ def test_report_over_the_cap_is_neither_written_nor_read(
     (project / CACHE_PATH).unlink()
     save_cached_report(project, fingerprint, report)
     assert not (project / CACHE_PATH).exists()  # over the cap: not written
+
+
+def _count_cache_reads(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    reads: list[Path] = []
+    real_text, real_bytes = Path.read_text, Path.read_bytes
+
+    def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        if self.name == "cache.json":
+            reads.append(self)
+        return real_text(self, *args, **kwargs)
+
+    def read_bytes(self: Path) -> bytes:
+        if self.name == "cache.json":
+            reads.append(self)
+        return real_bytes(self)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    return reads
+
+
+@pytest.mark.parametrize(
+    ("edit", "reused"),
+    [("# only a comment\n", True), ("import json\n", False)],
+    ids=["body-edit", "import-edit"],
+)
+def test_cache_file_is_read_once_per_run(
+    project: Path, monkeypatch: pytest.MonkeyPatch, edit: str, reused: bool
+) -> None:
+    analyze_project(project)
+    with (project / "app" / "b.py").open("a", encoding="utf-8") as handle:
+        handle.write(edit)
+    reads = _count_cache_reads(monkeypatch)
+    report = analyze_project(project)
+    assert report["metrics"]["analysisQuality"]["incremental"]["graphAnalysisReused"] is reused
+    assert len(reads) == 1
+
+
+def test_unchanged_run_reads_cache_file_once(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analyze_project(project)
+    reads = _count_cache_reads(monkeypatch)
+    analyze_project(project)
+    assert len(reads) == 1

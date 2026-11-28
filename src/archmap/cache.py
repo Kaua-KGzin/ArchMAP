@@ -133,22 +133,20 @@ def load_cached_report(project_root: Path, fingerprint: str) -> dict | None:
     The non-source files resolution read when the report was stored must be
     unchanged as well.
     """
-    return _load_report(project_root, "fingerprint", fingerprint, check_resolver_inputs=True)
+    return report_for_fingerprint(project_root, load_cache_payload(project_root), fingerprint)
 
 
 def load_cached_report_by_input(project_root: Path, input_key: str) -> dict | None:
     """Return the cached report if its analysis-input key matches, otherwise None."""
-    return _load_report(project_root, "inputKey", input_key)
+    return report_for_input_key(project_root, load_cache_payload(project_root), input_key)
 
 
-def _load_report(
-    project_root: Path, field: str, expected: str, *, check_resolver_inputs: bool = False
-) -> dict | None:
-    """The stored report when ``field`` equals ``expected``; any bad cache is a miss.
+def load_cache_payload(project_root: Path) -> dict | None:
+    """The parsed ``.archmap/cache.json``; ``None`` when missing, over the cap or unreadable.
 
-    ``projectRoot`` is not an analysis input, so it is re-stamped with the
-    current root: a moved checkout or a restored CI cache must not show the
-    old path.
+    One run reads the file once and asks ``report_for_fingerprint`` and
+    ``report_for_input_key`` about the same payload: a 20,000-file report is
+    ~42 MB of JSON.
     """
     cache_path = _cache_path(project_root)
     try:
@@ -161,7 +159,38 @@ def _load_report(
     except (OSError, ValueError, RecursionError) as exc:  # UnicodeError is a ValueError
         logger.debug("report cache unreadable: %s", exc)
         return None
-    if not isinstance(data, dict) or data.get(field) != expected:
+    return data if isinstance(data, dict) else None
+
+
+def report_for_fingerprint(
+    project_root: Path, payload: dict | None, fingerprint: str
+) -> dict | None:
+    """The payload's report when its stat fingerprint and resolver inputs still match."""
+    return _report_from(
+        project_root, payload, "fingerprint", fingerprint, check_resolver_inputs=True
+    )
+
+
+def report_for_input_key(project_root: Path, payload: dict | None, input_key: str) -> dict | None:
+    """The payload's report when its analysis-input key matches."""
+    return _report_from(project_root, payload, "inputKey", input_key)
+
+
+def _report_from(
+    project_root: Path,
+    data: dict | None,
+    field: str,
+    expected: str,
+    *,
+    check_resolver_inputs: bool = False,
+) -> dict | None:
+    """The stored report when ``field`` equals ``expected``; any bad cache is a miss.
+
+    ``projectRoot`` is not an analysis input, so it is re-stamped with the
+    current root: a moved checkout or a restored CI cache must not show the
+    old path.
+    """
+    if data is None or data.get(field) != expected:
         return None
     if check_resolver_inputs and not _resolver_inputs_unchanged(
         project_root, data.get("resolverInputs")
