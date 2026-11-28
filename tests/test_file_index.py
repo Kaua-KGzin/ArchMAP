@@ -19,6 +19,7 @@ from archmap.core.incremental.file_index import (
 )
 
 ENV = "env-1"
+GOOD_ENTRY = {"type": "from", "module": "os", "names": ["path"]}
 
 
 def _sha(text: str) -> str:
@@ -165,7 +166,7 @@ def test_load_rejects_oversized(tmp_path, monkeypatch):
 
 
 def test_bad_entry_drops_only_that_entry(tmp_path):
-    good = {"size": 1, "mtimeNs": 2, "sha256": "s", "language": "python", "entries": [1]}
+    good = {"size": 1, "mtimeNs": 2, "sha256": "s", "language": "python", "entries": [GOOD_ENTRY]}
     bad = {"size": 1, "mtimeNs": 2, "sha256": "s", "language": "python"}
     _write_index(tmp_path, {"good.py": good, "bad.py": bad, "list.py": [1]}, 1)
     assert set(FileIndex.load(tmp_path, ENV)._files) == {"good.py"}
@@ -189,7 +190,7 @@ def test_save_with_stale_tmp_and_concurrent_writers(tmp_path):
     (tmp_path / ".archmap").mkdir()
     (tmp_path / ".archmap" / "files.json.tmp").write_text("junk")
     idx = FileIndex(ENV)
-    idx.store("a.py", IndexEntry(1, 2, "h", "python", [1], None))
+    idx.store("a.py", IndexEntry(1, 2, "h", "python", [GOOD_ENTRY], None))
     idx.save(tmp_path)
     threads = [threading.Thread(target=idx.save, args=(tmp_path,)) for _ in range(2)]
     for t in threads:
@@ -204,14 +205,14 @@ def test_save_with_stale_tmp_and_concurrent_writers(tmp_path):
 def test_save_over_cap_writes_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(fi, "MAX_INDEX_BYTES", 10)
     idx = FileIndex(ENV)
-    idx.store("a.py", IndexEntry(1, 2, "h", "python", [1], None))
+    idx.store("a.py", IndexEntry(1, 2, "h", "python", [GOOD_ENTRY], None))
     idx.save(tmp_path)
     assert not (tmp_path / INDEX_PATH).exists()
 
 
 def test_save_skips_unserialisable_entry(tmp_path):
     idx = FileIndex(ENV)
-    idx.store("ok.py", IndexEntry(1, 2, "h", "python", [1], None))
+    idx.store("ok.py", IndexEntry(1, 2, "h", "python", [GOOD_ENTRY], None))
     idx.store("bad.py", IndexEntry(1, 2, "h", "python", [object()], None))
     idx.save(tmp_path)
     assert set(FileIndex.load(tmp_path, ENV)._files) == {"ok.py"}
@@ -228,3 +229,40 @@ def test_environment_key_changes(monkeypatch):
         assert key != environment_key(base)
     monkeypatch.setattr(fi, "_grammar_versions", lambda: {"tree-sitter": "9.9.9"})
     assert key != environment_key(base)
+
+
+def test_text_matches_read_text_universal_newlines(tmp_path):
+    for name, data in (("crlf.py", b"a = 1\r\nb = 2\r\n"), ("cr.py", b"a = 1\rb = 2\r")):
+        f = tmp_path / name
+        f.write_bytes(data)
+        result = FileIndex(ENV).lookup(name, f)
+        assert result.text == f.read_text(encoding="utf-8-sig")
+        assert result.sha256 == hashlib.sha256(data).hexdigest()
+
+
+@pytest.mark.parametrize("bad", [[1], [{"a": {}}], [{"a": [1]}], ["ok", None], [[]]])
+def test_malformed_entries_are_dropped(tmp_path, bad):
+    raw = {"size": 1, "mtimeNs": 2, "sha256": "s", "language": "python", "entries": bad}
+    good = {"size": 1, "mtimeNs": 2, "sha256": "s", "language": "java"}
+    good["entries"] = ["a.b", GOOD_ENTRY]
+    _write_index(tmp_path, {"bad.py": raw, "good.java": good}, 1)
+    assert set(FileIndex.load(tmp_path, ENV)._files) == {"good.java"}
+
+
+def test_saved_at_is_run_start_not_save_time(tmp_path, monkeypatch):
+    f = tmp_path / "a.py"
+    f.write_bytes(b"aaaa\n")
+    idx = FileIndex(ENV)  # run starts here, after the file was written
+    result = idx.lookup("a.py", f)
+    st = f.stat()
+    digest = result.sha256 or ""
+    idx.store("a.py", IndexEntry(st.st_size, st.st_mtime_ns, digest, "python", [], None))
+    real = fi.time.time_ns
+    monkeypatch.setattr(fi.time, "time_ns", lambda: real() + 10_000_000_000)
+    idx.save(tmp_path)  # saved long after the run started
+    monkeypatch.undo()
+    f.write_bytes(b"bbbb\n")  # same size, same mtime tick
+    os.utime(f, ns=(st.st_mtime_ns, st.st_mtime_ns))
+    again = FileIndex.load(tmp_path, ENV).lookup("a.py", f)
+    assert again.entry is None
+    assert again.text == "bbbb\n"

@@ -90,6 +90,24 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _valid_value(value: Any) -> bool:
+    if value is None or isinstance(value, (str, int)):  # bool is an int
+        return True
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _valid_entries(entries: list[Any]) -> bool:
+    """Shape of every built-in ``parser.parse`` output: strings or flat dicts."""
+    for item in entries:
+        if isinstance(item, str):
+            continue
+        if not isinstance(item, dict):
+            return False
+        if not all(isinstance(k, str) and _valid_value(v) for k, v in item.items()):
+            return False
+    return True
+
+
 def _entry_from_json(raw: Any) -> IndexEntry | None:
     if not isinstance(raw, dict):
         return None
@@ -102,7 +120,7 @@ def _entry_from_json(raw: Any) -> IndexEntry | None:
     entries, failure = raw.get("entries"), raw.get("failure")
     if isinstance(failure, str) and entries is None:
         return IndexEntry(size, mtime, digest, language, None, failure)
-    if isinstance(entries, list) and failure is None:
+    if isinstance(entries, list) and failure is None and _valid_entries(entries):
         return IndexEntry(size, mtime, digest, language, entries, None)
     return None
 
@@ -134,6 +152,9 @@ class FileIndex:
         self.env_key = env_key
         self._files: dict[str, IndexEntry] = {}
         self._saved_at_ns = 0
+        # Taken before any stat/read of this run; written as ``savedAtNs`` so a
+        # file modified after our first look is always racy next time.
+        self._started_ns = time.time_ns()
         self._trusted: set[str] = set()  # stored or hash-verified this run: never racy
         self._lock = threading.Lock()
 
@@ -189,7 +210,9 @@ class FileIndex:
             return Lookup(entry, None, size, mtime_ns, None)
         raw = path.read_bytes()
         digest = hashlib.sha256(raw).hexdigest()
-        text = raw.decode("utf-8-sig")
+        # Same text as ``read_text(encoding="utf-8-sig")`` (universal newlines);
+        # the hash stays over the raw bytes.
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
         if entry is not None and entry.sha256 == digest:
             refreshed = dataclasses.replace(entry, size=size, mtime_ns=mtime_ns)
             with self._lock:
@@ -214,7 +237,7 @@ class FileIndex:
             {
                 "schema": INDEX_SCHEMA,
                 "env": self.env_key,
-                "savedAtNs": time.time_ns(),
+                "savedAtNs": self._started_ns,
                 "files": {k: _entry_to_json(v) for k, v in files.items()},
             }
         ).encode("utf-8")
