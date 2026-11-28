@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import logging
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 _CACHE_DIR = ".archmap"
 _CACHE_FILE = "cache.json"
@@ -11,7 +17,8 @@ _CACHE_FILE = "cache.json"
 _MAX_CACHE_BYTES = 50 * 1024 * 1024
 # Bump when an analysis change must invalidate reports cached by the same version.
 # 4: capped impactedFiles (impactedFilesTruncated) and the soft time budget.
-_REPORT_SCHEMA = 4
+# 5: incremental analysis (analysisQuality.incremental, the analysis-input key).
+_REPORT_SCHEMA = 5
 
 
 def compute_fingerprint(project_root: Path, config: Any) -> str:
@@ -85,36 +92,77 @@ def _without_time_budget(config: Any) -> Any:
 
 
 def load_cached_report(project_root: Path, fingerprint: str) -> dict | None:
-    """Return the cached report if the fingerprint matches, otherwise None."""
+    """Return the cached report if the stat fingerprint matches, otherwise None."""
+    return _load_report(project_root, "fingerprint", fingerprint)
+
+
+def load_cached_report_by_input(project_root: Path, input_key: str) -> dict | None:
+    """Return the cached report if its analysis-input key matches, otherwise None."""
+    return _load_report(project_root, "inputKey", input_key)
+
+
+def _load_report(project_root: Path, field: str, expected: str) -> dict | None:
+    """The stored report when ``field`` equals ``expected``; any bad cache is a miss.
+
+    ``projectRoot`` is not an analysis input, so it is re-stamped with the
+    current root: a moved checkout or a restored CI cache must not show the
+    old path.
+    """
     cache_path = _cache_path(project_root)
-    if not cache_path.exists():
+    try:
+        if cache_path.stat().st_size > _MAX_CACHE_BYTES:
+            logger.debug("report cache over size cap, ignored")
+            return None
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
         return None
-    try:
-        raw = cache_path.read_text(encoding="utf-8")
-        data = json.loads(raw)
-        if isinstance(data, dict) and data.get("fingerprint") == fingerprint:
-            report = data.get("report")
-            if isinstance(report, dict):
-                return report
-    except (OSError, json.JSONDecodeError, KeyError, TypeError):
-        pass
-    return None
+    except (OSError, ValueError, RecursionError) as exc:  # UnicodeError is a ValueError
+        logger.debug("report cache unreadable: %s", exc)
+        return None
+    if not isinstance(data, dict) or data.get(field) != expected:
+        return None
+    report = data.get("report")
+    metrics = report.get("metrics") if isinstance(report, dict) else None
+    quality = metrics.get("analysisQuality") if isinstance(metrics, dict) else None
+    if not isinstance(report, dict) or not isinstance(quality, dict):
+        logger.debug("report cache entry has the wrong shape, ignored")
+        return None
+    report["projectRoot"] = str(project_root.resolve())
+    return report
 
 
-def save_cached_report(project_root: Path, fingerprint: str, report: dict) -> None:
-    """Persist the report to the cache.  Failures are silently ignored."""
+def save_cached_report(
+    project_root: Path, fingerprint: str, report: dict, input_key: str | None = None
+) -> None:
+    """Persist the report with its stat fingerprint and analysis-input key.
+
+    Never raises: a cache that cannot be written only costs the next run time.
+    """
     cache_path = _cache_path(project_root)
+    tmp_name: str | None = None
     try:
-        payload = json.dumps({"fingerprint": fingerprint, "report": report})
-        if len(payload.encode("utf-8")) > _MAX_CACHE_BYTES:
+        payload = json.dumps(
+            {"fingerprint": fingerprint, "inputKey": input_key, "report": report}
+        ).encode("utf-8")
+        if len(payload) > _MAX_CACHE_BYTES:
+            logger.debug("report cache over size cap, not written")
             return
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        # Write to a temp file first, then rename for atomic update.
-        tmp_path = cache_path.with_suffix(".tmp")
-        tmp_path.write_text(payload, encoding="utf-8")
-        tmp_path.replace(cache_path)
-    except (OSError, TypeError, ValueError):
-        pass
+        # A temp name unique per process, then an atomic replace: concurrent
+        # runs (MCP + hook) never see a half-written file; the last one wins.
+        with tempfile.NamedTemporaryFile(
+            dir=cache_path.parent, prefix=cache_path.name + ".", suffix=".tmp", delete=False
+        ) as handle:
+            tmp_name = handle.name
+            handle.write(payload)
+        os.replace(tmp_name, cache_path)
+        tmp_name = None
+    except (OSError, TypeError, ValueError) as exc:
+        logger.debug("report cache not saved: %s", exc)
+    finally:
+        if tmp_name is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_name)
 
 
 def invalidate_cache(project_root: Path) -> None:

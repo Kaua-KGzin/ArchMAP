@@ -5,11 +5,18 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from archmap.cache import compute_fingerprint, load_cached_report, save_cached_report
+from archmap.cache import (
+    compute_fingerprint,
+    load_cached_report,
+    load_cached_report_by_input,
+    save_cached_report,
+)
 from archmap.config import load_project_config
 from archmap.core.analyzer.dependency_graph import analyze_graph
 from archmap.core.graph.graph_builder import build_graph
-from archmap.core.parser import parse_project
+from archmap.core.incremental.file_index import FileIndex, environment_key
+from archmap.core.incremental.reuse import analysis_input_key
+from archmap.core.parser import ParsedProject, parse_project
 from archmap.core.perf.budget import Budget, BudgetSource, stamp_full_report
 from archmap.core.perf.progress import Progress
 from archmap.core.perf.timing import StageTimer
@@ -36,6 +43,12 @@ def analyze_project(
     whatever the budget; it is re-stamped with the current one. ``progress``
     (default ``None`` = no progress output) only reports; it never changes the
     report.
+
+    With the cache on (``use_cache`` and ``[analysis] cache``), unchanged files
+    are not re-parsed (``.archmap/files.json``) and, when the resolved analysis
+    inputs equal the stored report's, the graph analysis is reused;
+    ``metrics.analysisQuality.incremental`` says how much work was saved. With
+    it off, nothing is read from or written to ``.archmap/``.
     """
     project_root = Path(project_path).resolve()
     if not project_root.exists():
@@ -49,12 +62,16 @@ def analyze_project(
         else Budget(config["analysis"]["limits"]["time_budget_seconds"], source="config")
     )
 
+    use_cache = use_cache and bool(config["analysis"]["cache"])
+    fingerprint = ""
+    index: FileIndex | None = None
     if use_cache:
-        # One entry for every budget: only full reports are ever written.
+        # Fast path, one entry for every budget: only full reports are ever written.
         fingerprint = compute_fingerprint(project_root, config)
         cached = load_cached_report(project_root, fingerprint)
         if cached is not None:
             return stamp_full_report(cached, budget)
+        index = FileIndex.load(project_root, environment_key(config))
 
     use_parallel = parallel if parallel is not None else config["analysis"]["parallel"]
     on_done: Callable[[], None] | None = None
@@ -83,7 +100,24 @@ def analyze_project(
         parallel=use_parallel,
         on_file_done=on_done,
         on_discovered=on_discovered,
+        index=index,
     )
+    input_key: str | None = None
+    if index is not None:
+        # Per-file facts: kept even when the budget later reduces the report.
+        index.save(project_root)
+        input_key = analysis_input_key(parsed_project, config)
+        reused = load_cached_report_by_input(project_root, input_key)
+        if reused is not None:
+            quality = reused["metrics"]["analysisQuality"]
+            # Only this run's stages: the stored analysis timings are not current.
+            diagnostics = parsed_project.get("diagnostics") or {}
+            quality["timingsMs"] = dict(diagnostics.get("timingsMs", {}))
+            quality["incremental"] = _incremental(parsed_project, reused=True)
+            report = stamp_full_report(reused, budget)
+            save_cached_report(project_root, fingerprint, report, input_key)
+            return report
+
     if progress is not None:
         progress.stage("analyze")
     graph = build_graph(parsed_project)
@@ -109,8 +143,18 @@ def analyze_project(
             k: v for k, v in budgets.items() if v is not None
         }
 
-    # Reduced data must never be served to a later run.
-    if use_cache and not budget.reductions:
-        save_cached_report(project_root, fingerprint, report)
+    if index is not None:
+        report["metrics"]["analysisQuality"]["incremental"] = _incremental(
+            parsed_project, reused=False
+        )
+        # Reduced data must never be served to a later run.
+        if not budget.reductions:
+            save_cached_report(project_root, fingerprint, report, input_key)
 
     return report
+
+
+def _incremental(parsed: ParsedProject, *, reused: bool) -> dict[str, Any]:
+    """``metrics.analysisQuality.incremental`` for a run that used the file index."""
+    stats = parsed.get("incremental") or {"filesTotal": 0, "filesRead": 0, "filesParsed": 0}
+    return {**stats, "graphAnalysisReused": reused}
