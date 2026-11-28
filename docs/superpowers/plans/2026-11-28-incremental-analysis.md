@@ -6,7 +6,7 @@
 
 **Architecture:** Layer 1 is a per-file index (`.archmap/files.json`) holding each file's stat, SHA-256 and raw `parser.parse` output; `parse_project` consults it, and resolution always re-runs. Layer 2 keys the existing report cache on a hash of the resolved analysis inputs, so `analyze_project` reuses the stored report when the graph comes out the same. The legacy parser and cache are removed.
 
-**Tech Stack:** Python 3.10+ (project floor), stdlib only (`hashlib`, `json`, `importlib.metadata`), pytest, ruff, mypy, mkdocs.
+**Tech Stack:** Python 3.11+ (project floor), stdlib only (`hashlib`, `json`, `importlib.metadata`), pytest, ruff, mypy, mkdocs.
 
 **Spec:** `docs/superpowers/specs/2026-11-28-incremental-analysis-design.md`
 
