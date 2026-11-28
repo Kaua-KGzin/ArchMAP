@@ -80,8 +80,8 @@ def _peak_mb(root: Path) -> float:
 
 
 def _edited_file(root: Path, size: int, language: str) -> Path:
-    # The last module: in every shape it is not imported by anything below it,
-    # so importing module 0 from it never creates a new cycle in "layered".
+    # The last module. In "layered" it sits in the top layer, which nothing
+    # imports, so a new import from it adds an edge but never a cycle.
     return root / f"{_module_name(size - 1)}.{'py' if language == 'python' else 'ts'}"
 
 
