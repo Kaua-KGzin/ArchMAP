@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -67,10 +68,11 @@ def analyze_project(
     index: FileIndex | None = None
     if use_cache:
         # Fast path, one entry for every budget: only full reports are ever written.
+        started = time.perf_counter()
         fingerprint = compute_fingerprint(project_root, config)
         cached = load_cached_report(project_root, fingerprint)
         if cached is not None:
-            return stamp_full_report(cached, budget)
+            return _serve_fast_path(cached, budget, time.perf_counter() - started)
         index = FileIndex.load(project_root, environment_key(config))
 
     use_parallel = parallel if parallel is not None else config["analysis"]["parallel"]
@@ -152,6 +154,26 @@ def analyze_project(
             save_cached_report(project_root, fingerprint, report, input_key)
 
     return report
+
+
+def _serve_fast_path(report: dict[str, Any], budget: Budget, elapsed: float) -> dict[str, Any]:
+    """A stat-fingerprint hit: nothing was parsed or analyzed in this run.
+
+    ``report`` is a fresh copy loaded from disk, so it can be edited in place.
+    Its ``incremental`` and ``timingsMs`` described the run that stored it;
+    both are replaced with what this run actually did (the stat walk only).
+    """
+    quality = report["metrics"]["analysisQuality"]
+    stored = quality.get("incremental")
+    total = stored.get("filesTotal") if isinstance(stored, dict) else None
+    quality["incremental"] = {
+        "filesTotal": total if isinstance(total, int) and not isinstance(total, bool) else 0,
+        "filesRead": 0,
+        "filesParsed": 0,
+        "graphAnalysisReused": True,
+    }
+    quality["timingsMs"] = {"discover": round(elapsed * 1000, 1)}
+    return stamp_full_report(report, budget)
 
 
 def _incremental(parsed: ParsedProject, *, reused: bool) -> dict[str, Any]:

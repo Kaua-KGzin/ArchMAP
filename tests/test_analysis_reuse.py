@@ -173,3 +173,38 @@ def test_bad_cache_entry_degrades_to_full_run(project: Path, graph_calls: list[i
     report = analyze_project(project)
     assert len(graph_calls) == 2
     assert report["metrics"]["analysisQuality"]["incremental"]["graphAnalysisReused"] is False
+
+
+def test_fast_path_reports_this_run(project: Path, graph_calls: list[int]) -> None:
+    first = analyze_project(project)
+    second = analyze_project(project)
+    assert len(graph_calls) == 1
+    quality = second["metrics"]["analysisQuality"]
+    assert quality["incremental"] == {
+        "filesTotal": first["metrics"]["analysisQuality"]["incremental"]["filesTotal"],
+        "filesRead": 0,
+        "filesParsed": 0,
+        "graphAnalysisReused": True,
+    }
+    assert set(quality["timingsMs"]) <= {"discover"}
+    assert _normalized(second) == _normalized(first)
+
+
+def test_parallel_parse_failures_are_sorted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from archmap.core.parser.python_parser import PythonParser
+
+    def broken(self: Any, content: str) -> list:
+        raise RuntimeError(f"boom {len(content)}")
+
+    monkeypatch.setattr(PythonParser, "parse", broken)
+    for i in range(8):
+        (tmp_path / f"m{i}.py").write_text("x = 1\n" * (8 - i), encoding="utf-8")
+
+    runs = [
+        parse_project(tmp_path, parallel=True)["diagnostics"]["parseFailures"] for _ in range(5)
+    ]
+    assert len(runs[0]) == 8
+    assert all(run == runs[0] for run in runs)
+    assert runs[0] == sorted(runs[0], key=lambda item: (item["file"], item["error"]))

@@ -351,6 +351,9 @@ def parse_project(
                 parsed_files.append(result)
 
     parsed_files.sort(key=lambda x: x["id"])
+    # Worker threads append in completion order: sort so the report and the
+    # analysis-input key are the same for the same inputs.
+    diagnostics["parseFailures"].sort(key=lambda item: (item["file"], item["error"]))
     finished = time.perf_counter()
     diagnostics["timingsMs"] = {
         "discover": round((discovered_at - started) * 1000, 1),
