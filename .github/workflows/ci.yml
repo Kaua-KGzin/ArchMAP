@@ -116,7 +116,7 @@ jobs:
 
       - name: Perf guard
         if: steps.changed.outputs.run == 'true'
-        run: python scripts/perf_guard.py --baseline benchmarks/baseline.json --files 5000 --shape cycle --max-ratio 2.0
+        run: python scripts/perf_guard.py --baseline benchmarks/baseline.json --files 5000 --shape cycle --max-ratio 2.0 --runner github-ubuntu-latest
 
   build-package:
     name: Build Python package (wheel + sdist)

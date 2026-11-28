@@ -85,3 +85,56 @@ def test_scaling_limit_is_configurable(tmp_path, monkeypatch):
     base = str(_baseline(tmp_path, 1000.0))
     assert guard.main(["--baseline", base]) == 1
     assert guard.main(["--baseline", base, "--max-scaling", "10"]) == 0
+
+
+def _rows_baseline(tmp_path: Path, rows: list[dict], top: dict | None = None) -> Path:
+    path = tmp_path / "baseline.json"
+    payload: dict = {"rows": rows}
+    if top is not None:
+        payload["machine"] = top
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def _guard_row(seconds: float, runner: str, plat: str) -> dict:
+    return {"files": 5000, "language": "python", "shape": "cycle", "seconds": seconds,
+            "machine": {"platform": plat, "cpuCount": 4, "python": "3.13", "runner": runner}}
+
+
+def test_guard_runner_tag_ignores_other_linux_rows(tmp_path, monkeypatch, capsys):
+    guard = _load()
+    _fake(monkeypatch, guard, LINEAR)
+    # Same platform family as this machine, but measured on a phone.
+    base = _rows_baseline(tmp_path, [_guard_row(0.001, "termux", platform.platform())])
+    code = guard.main(["--baseline", str(base), "--runner", "github-ubuntu-latest"])
+    assert code == 0
+    assert "no github-ubuntu-latest baseline, skipped" in capsys.readouterr().out
+
+
+def test_guard_runner_tag_uses_its_row(tmp_path, monkeypatch, capsys):
+    guard = _load()
+    _fake(monkeypatch, guard, LINEAR)
+    base = _rows_baseline(tmp_path, [
+        _guard_row(1000.0, "termux", "Linux-5.4"),
+        _guard_row(0.001, "github-ubuntu-latest", "Plan9-1.0"),
+    ])
+    code = guard.main(["--baseline", str(base), "--runner", "github-ubuntu-latest"])
+    assert code == 1
+    assert "baseline 0.001 s" in capsys.readouterr().out
+
+
+def test_guard_without_runner_keeps_old_matching(tmp_path, monkeypatch):
+    guard = _load()
+    here = platform.platform()
+    other = "Plan9-1.0" if not here.startswith("Plan9") else "Other-1"
+    # Per-row machine on another platform is skipped; first same-platform row wins,
+    # including a row without its own machine that inherits the top-level one.
+    rows = [
+        _guard_row(0.001, "termux", other),
+        {"files": 5000, "language": "python", "shape": "cycle", "seconds": 1000.0},
+        _guard_row(0.001, "github-ubuntu-latest", here),
+    ]
+    base = _rows_baseline(tmp_path, rows, top={"platform": here})
+    assert guard.baseline_seconds(json.loads(base.read_text()), 5000, "cycle") == 1000.0
+    _fake(monkeypatch, guard, LINEAR)
+    assert guard.main(["--baseline", str(base)]) == 0
