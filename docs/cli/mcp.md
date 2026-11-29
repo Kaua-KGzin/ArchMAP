@@ -126,7 +126,13 @@ The server reads JSON-RPC 2.0 requests from stdin and writes responses to stdout
   session hook and the MCP server do not invalidate each other. A tool call only re-analyzes when a source file actually
   changed since the last call in this session — edits made by the AI
   assistant mid-conversation are picked up automatically, without a stale
-  read and without re-analyzing on every single call.
+  read and without re-analyzing on every single call. When it does
+  re-analyze, the run is incremental like the CLI's (unchanged files are not
+  re-parsed; see [Repeat runs](../performance.md#repeat-runs-incremental-analysis)).
+- Known limitation: the in-memory entry is keyed on the config and source files only. An
+  edit to a resolver input (`go.mod`, `composer.json`) alone does not refresh
+  it within a running session; the on-disk cache does pick it up, so
+  restarting the server or running `archmap analyze` gives the current graph.
 - `project_path` is a per-call argument, not a server-wide setting: passing a
   different path than the one the server started with just adds a second
   cache entry, so one running instance can already answer about more than
