@@ -6,6 +6,7 @@ import copy
 import json
 import os
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -136,7 +137,10 @@ def test_report_schema_is_5() -> None:
     assert _REPORT_SCHEMA == 5
 
 
-def test_moved_project_restamps_root(project: Path, tmp_path: Path) -> None:
+def test_moved_project_restamps_root(
+    project: Path, tmp_path: Path, age_files: Callable[..., None]
+) -> None:
+    age_files(project)
     analyze_project(project)
     moved = tmp_path / "moved"
     shutil.copytree(project, moved)
@@ -176,7 +180,10 @@ def test_bad_cache_entry_degrades_to_full_run(project: Path, graph_calls: list[i
     assert report["metrics"]["analysisQuality"]["incremental"]["graphAnalysisReused"] is False
 
 
-def test_fast_path_reports_this_run(project: Path, graph_calls: list[int]) -> None:
+def test_fast_path_reports_this_run(
+    project: Path, graph_calls: list[int], age_files: Callable[..., None]
+) -> None:
+    age_files(project)
     first = analyze_project(project)
     second = analyze_project(project)
     assert len(graph_calls) == 1
@@ -257,3 +264,47 @@ def test_cache_without_resolver_inputs_misses_fast_path(project: Path) -> None:
     (project / CACHE_PATH).write_text(json.dumps(data), encoding="utf-8")
     config = load_project_config(project)
     assert load_cached_report(project, compute_fingerprint(project, config)) is None
+
+
+def test_same_size_edit_in_one_tick_is_not_served_stale(project: Path) -> None:
+    # A coarse-timestamp filesystem: the edit keeps the size and the mtime.
+    analyze_project(project)
+    target = project / "app" / "a.py"
+    stat = target.stat()
+    old = target.read_text(encoding="utf-8")
+    new = old.replace("from app import b", "from app import c")
+    assert len(new) == len(old)
+    target.write_text(new, encoding="utf-8")
+    os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+    report = analyze_project(project)
+    expected = analyze_project(project, use_cache=False)
+    assert report["simple"]["edges"] == expected["simple"]["edges"]
+    assert _normalized(report) == _normalized(expected)
+
+
+def test_files_older_than_racy_window_hit_fast_path(
+    project: Path, graph_calls: list[int], age_files: Callable[..., None]
+) -> None:
+    age_files(project)
+    analyze_project(project)
+    second = analyze_project(project)
+    assert len(graph_calls) == 1
+    assert second["metrics"]["analysisQuality"]["incremental"]["filesRead"] == 0
+
+
+def test_racy_run_arms_fast_path_on_the_next_run(
+    project: Path, graph_calls: list[int], age_files: Callable[..., None]
+) -> None:
+    # Fresh files: the first save keeps the input key only, so the second run
+    # re-checks the files, reuses the analysis and arms the fast path once the
+    # files have left the window.
+    analyze_project(project)
+    data = json.loads((project / CACHE_PATH).read_text(encoding="utf-8"))
+    assert data["fingerprint"] == "" and data["inputKey"]
+    age_files(project)
+    second = analyze_project(project)
+    assert second["metrics"]["analysisQuality"]["incremental"]["graphAnalysisReused"] is True
+    third = analyze_project(project)
+    assert third["metrics"]["analysisQuality"]["incremental"]["filesRead"] == 0
+    assert len(graph_calls) == 1

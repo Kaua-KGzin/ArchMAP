@@ -17,7 +17,7 @@ from archmap.cache import (
 from archmap.config import load_project_config
 from archmap.core.analyzer.dependency_graph import analyze_graph
 from archmap.core.graph.graph_builder import build_graph
-from archmap.core.incremental.file_index import FileIndex, environment_key
+from archmap.core.incremental.file_index import RACY_WINDOW_NS, FileIndex, environment_key
 from archmap.core.incremental.reuse import analysis_input_key
 from archmap.core.parser import ParsedProject, parse_project
 from archmap.core.perf.budget import Budget, BudgetSource, stamp_full_report
@@ -71,9 +71,12 @@ def analyze_project(
     scan: ProjectScan | None = None
     # cache.json, read once: the fast path and the input-key lookup share it.
     payload: dict | None = None
+    scan_started_ns = 0
     if use_cache:
         # Fast path, one entry for every budget: only full reports are ever written.
         started = time.perf_counter()
+        # Taken before any stat: files written after it are racy (_armed_fingerprint).
+        scan_started_ns = time.time_ns()
         # The scan's discovery and stats are reused by parse_project on a miss.
         scan = scan_project(project_root, config)
         fingerprint = scan.fingerprint
@@ -129,7 +132,11 @@ def analyze_project(
             quality["incremental"] = _incremental(parsed_project, reused=True)
             report = stamp_full_report(reused, budget)
             save_cached_report(
-                project_root, fingerprint, report, input_key, resolver_inputs
+                project_root,
+                _armed_fingerprint(fingerprint, scan, resolver_inputs, scan_started_ns),
+                report,
+                input_key,
+                resolver_inputs,
             )
             return report
 
@@ -165,10 +172,39 @@ def analyze_project(
         # Reduced data must never be served to a later run.
         if not budget.reductions:
             save_cached_report(
-                project_root, fingerprint, report, input_key, resolver_inputs
+                project_root,
+                _armed_fingerprint(fingerprint, scan, resolver_inputs, scan_started_ns),
+                report,
+                input_key,
+                resolver_inputs,
             )
 
     return report
+
+
+def _armed_fingerprint(
+    fingerprint: str,
+    scan: ProjectScan | None,
+    resolver_inputs: dict[str, list[int] | None] | None,
+    scan_started_ns: int,
+) -> str:
+    """The stat fingerprint to store, or ``""`` while a file is still racy.
+
+    A file whose mtime is within ``RACY_WINDOW_NS`` of the scan can be rewritten
+    at the same size without its mtime moving (coarse timestamps), so its stat
+    does not prove a later run unchanged. ``""`` never matches a scan, so the
+    fast path stays off; the input key is still stored, and the next run
+    re-checks the files through the file index, reuses the analysis and arms it.
+    """
+    if scan is None:
+        return fingerprint
+    threshold = scan_started_ns - RACY_WINDOW_NS
+    if any(st.st_mtime_ns >= threshold for st in scan.stats.values()):
+        return ""
+    for stamp in (resolver_inputs or {}).values():
+        if stamp is not None and stamp[0] >= threshold:
+            return ""
+    return fingerprint
 
 
 def _serve_fast_path(report: dict[str, Any], budget: Budget, elapsed: float) -> dict[str, Any]:

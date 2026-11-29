@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -57,8 +58,9 @@ def _no_reanalysis(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_cli_written_cache_is_a_hit_for_mcp_default(
-    project: Path, monkeypatch: pytest.MonkeyPatch
+    project: Path, monkeypatch: pytest.MonkeyPatch, age_files: Callable[..., None]
 ) -> None:
+    age_files(project)
     cli = analyze_project(project)  # CLI: no budget
     assert "budget" not in _quality(cli)
     _no_reanalysis(monkeypatch)
@@ -69,8 +71,9 @@ def test_cli_written_cache_is_a_hit_for_mcp_default(
 
 
 def test_mcp_written_cache_is_a_hit_for_cli(
-    project: Path, monkeypatch: pytest.MonkeyPatch
+    project: Path, monkeypatch: pytest.MonkeyPatch, age_files: Callable[..., None]
 ) -> None:
+    age_files(project)
     mcp = mcp_server._get_analysis(str(project))
     assert _quality(mcp)["budget"]["source"] == "mcp-default"
     _no_reanalysis(monkeypatch)

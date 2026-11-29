@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -131,8 +132,11 @@ def test_tiny_budget_reduces_and_is_not_cached(big_project: Path) -> None:
     assert load_cached_report(big_project, compute_fingerprint(big_project, config)) is None
 
 
-def test_no_budget_report_is_unchanged_and_cached(tmp_path: Path) -> None:
+def test_no_budget_report_is_unchanged_and_cached(
+    tmp_path: Path, age_files: Callable[..., None]
+) -> None:
     generate_project(tmp_path, 120)
+    age_files(tmp_path)
     plain = analyze_project(tmp_path, use_cache=False)
     quality = plain["metrics"]["analysisQuality"]
     assert "reductions" not in quality
