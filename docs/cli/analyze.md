@@ -50,7 +50,7 @@ archmap analyze [path] [options]
 | Option | Default | Description |
 |---|---|---|
 | `--parallel` / `--no-parallel` | on | Enable/disable parallel file parsing |
-| `--no-cache` | off | Skip loading and saving cached analysis results |
+| `--no-cache` | off | Skip loading and saving cached results (the per-file index and the report cache in `.archmap/`). Same as `cache = false` under `[analysis]` in `.archmap.toml`. See [Repeat runs](../performance.md#repeat-runs-incremental-analysis) |
 | `--estimate` | off | Predict time and memory (and the reductions a budget would force) without analyzing; add `--format json` for JSON on stdout |
 | `--time-budget SECONDS` | none | Soft time budget for the whole run; `0` = no limit. Overrides `[analysis.limits] time_budget_seconds` |
 

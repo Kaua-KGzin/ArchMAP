@@ -60,6 +60,28 @@ analysis. A `[analysis.limits] time_budget_seconds` in the project's
 | `health-score` | Health score of the head commit |
 | `pr-report-path` | Absolute path to the rendered PR report (empty unless `comment` ran) |
 
+## Caching `.archmap/` (optional)
+
+Repeat analyses reuse `.archmap/` (see
+[Performance](performance.md#repeat-runs-incremental-analysis)). On a fresh
+runner the folder is empty, so the first run is a full analysis. Restoring it
+between runs is optional and not enabled by default. Key it on the runner OS
+and the ArchMAP version, so a new version never reads an old cache:
+
+```yaml
+      - uses: actions/cache@v4
+        with:
+          path: .archmap
+          key: archmap-${{ runner.os }}-1.8.0-${{ github.sha }}
+          restore-keys: |
+            archmap-${{ runner.os }}-1.8.0-
+      - uses: Kaua-KGzin/ArchMAP@v1.8.0
+```
+
+Put the cache step before the ArchMAP step and replace `1.8.0` with the version
+you pin. A restored entry is validated per file by content hash, so a stale or
+moved cache degrades to a full run, never to a wrong report.
+
 ## PR comment (`comment: true`)
 
 On `pull_request` events the action also analyzes the PR's **base commit**

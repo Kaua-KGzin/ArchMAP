@@ -15,7 +15,22 @@ Released; see the [changelog](changelog.md#170---2026-11-27):
 - A **CI perf guard** (`scripts/perf_guard.py`) and the new
   [Performance](performance.md) page.
 
-Carried over from the v1.6.0 plan (not shipped in 1.6.0):
+The three items carried over from the v1.6.0 plan did not ship here either;
+they are now targeted at v1.9.0 (see below).
+
+## Next — v1.8.0 (in progress)
+
+- **Incremental analysis** (implemented on the release branch): re-analyze only
+  what changed, so large projects stay fast on every run. Measured 20,000-file
+  repeat runs are on the [Performance](performance.md) page.
+- **Termux numbers**: measured times and memory for Termux / Android on the
+  [Performance](performance.md) page.
+- **CI-measured baseline row**, which activates the absolute check of the perf
+  guard.
+
+## Later — v1.9.0
+
+Carried over from the v1.6.0 plan:
 
 - **Property-based parser tests (Hypothesis)** — every language parser must
   survive arbitrary unicode input without raising.
@@ -23,15 +38,6 @@ Carried over from the v1.6.0 plan (not shipped in 1.6.0):
 - **PR report follow-ups** — base-analysis failures reported as warnings,
   `git worktree prune` before reuse, job name in the comment marker so matrix
   jobs don't share one comment.
-
-## Next — v1.8.0
-
-- **Incremental analysis**: re-analyze only what changed, so large projects
-  stay fast on every run.
-- **Termux numbers**: measured times and memory for Termux / Android on the
-  [Performance](performance.md) page.
-- **CI-measured baseline row**, which activates the absolute check of the perf
-  guard.
 
 ## Released
 

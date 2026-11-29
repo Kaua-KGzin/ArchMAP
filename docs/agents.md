@@ -33,7 +33,8 @@ huge repository. When it is active, the response carries a `notice` with the
 budget and how to change it (the tool's `time_budget` argument,
 `[analysis.limits] time_budget_seconds` in `.archmap.toml`, or `0` for no
 limit). The `SessionStart` hook and the MCP server share one report cache, so a
-session pays for one analysis. Details in [Performance](performance.md).
+session pays for one analysis. Repeat MCP calls are incremental: only files
+that changed are re-parsed. Details in [Performance](performance.md).
 
 To also refresh `.archmap/memory.md` after every edit, add the
 `PostToolUse` hook from [`archmap memory`](cli/memory.md) to your project's
