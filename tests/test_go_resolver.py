@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from archmap.core.parser.project_parser import parse_project
+from archmap.core.parser import parse_project
 
 
 def test_go_resolution_with_gomod() -> None:

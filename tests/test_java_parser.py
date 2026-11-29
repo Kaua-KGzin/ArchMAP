@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from archmap.core.parser import parse_project
 from archmap.core.parser.java_parser import JavaParser
-from archmap.core.parser.project_parser import parse_project
 
 
 def test_java_parser_regex_extraction() -> None:

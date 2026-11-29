@@ -135,6 +135,8 @@ archmap analyze . --time-budget 60
 
 The same budget can live in `.archmap.toml` as `[analysis.limits] time_budget_seconds`. Long runs show a progress line with an ETA on stderr. See [Performance](docs/performance.md).
 
+Repeat runs are incremental: unchanged files are not re-read or re-parsed (`.archmap/files.json`), and when the import graph is unchanged the previous graph analysis is reused (`.archmap/cache.json`). On a 20k-file project a one-file body edit re-runs in ~4 s instead of ~11 s. `--no-cache` (or `[analysis] cache = false`) forces a full run. See [Repeat runs](docs/performance.md#repeat-runs-incremental-analysis).
+
 ### Serve
 
 ```bash

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from archmap.core.parser import parse_project as parse_project_main
+from archmap.core.parser import parse_project
 from archmap.core.parser.csharp_parser import CSharpParser
-from archmap.core.parser.project_parser import parse_project
 
 
 def test_csharp_parser_regex_extraction() -> None:
@@ -49,7 +48,7 @@ def test_csharp_resolution_links_only_referenced_types() -> None:
         "src/MyApp.Models/User.cs": "namespace MyApp.Models {}\n",
     }
 
-    result = parse_project_main(".", virtual_files=virtual_files)
+    result = parse_project(".", virtual_files=virtual_files)
     parsed = {f["id"]: f for f in result["parsedFiles"]}
 
     program = parsed["src/MyApp.App/Program.cs"]
@@ -64,7 +63,7 @@ def test_csharp_unused_project_using_is_resolved_without_edges() -> None:
         "App/Program.cs": "using MyApp.Core.Services;\nclass Program {}\n",
         "Core/UserService.cs": "namespace MyApp.Core.Services { public class UserService {} }\n",
     }
-    result = parse_project_main(".", virtual_files=virtual_files)
+    result = parse_project(".", virtual_files=virtual_files)
     parsed = {f["id"]: f for f in result["parsedFiles"]}
     assert parsed["App/Program.cs"]["dependencies"] == []
     assert parsed["App/Program.cs"]["unresolvedImports"] == []

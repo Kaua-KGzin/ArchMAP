@@ -2,6 +2,46 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Incremental analysis.** A repeat run reads and parses only the files that
+  changed, and reuses the stored graph analysis when the resolved graph is the
+  same. Two plain-JSON layers live under `.archmap/`: a per-file parse index
+  (`files.json`, capped at 100 MB) and the report cache (`cache.json`). The
+  report is identical to a `--no-cache` run apart from
+  `metrics.analysisQuality.timingsMs` and `.incremental`. Measured on 20,000
+  files (layered, Windows 11, 12 CPUs, Python 3.14.7): unchanged 1.9 s, one-file
+  body edit 4.3 s, import edit 8.3 s; 1.7.0 took about 11 s for any edit. The
+  goals were about 2-3 s and 6-7 s: they were targets and are not met; the
+  remaining cost is the stat walk before parsing and import resolution.
+  C# files are still read every run, and plugin parsers are never cached. The
+  stored report is also not served when a file the import resolvers read
+  (`resolverInputs`, such as `go.mod`) changes. See
+  [Performance](performance.md).
+- **`scripts/benchmark.py --incremental`, `--runner TAG`, `--markdown [PATH]`**
+  time repeat runs and keep per-runner baseline rows; a manual benchmark
+  workflow runs on the CI runner. `perf_guard.py --runner` compares only rows
+  from the same runner.
+
+### Changed
+- `[analysis] cache = false` is now honoured everywhere (CLI, `watch`, `serve`,
+  MCP and the Python API).
+- The report cache schema is now 5 and its size cap is 256 MB (was 50 MB, which
+  stopped caching around 20,000 files).
+- Parse failures are listed in a deterministic (sorted) order.
+
+### Removed
+- The legacy `project_parser` module and `ParseCache`. A stray
+  `.archmap-cache.json` left by older versions is no longer read and can be
+  deleted.
+
+### Fixed
+- **A same-size edit within one filesystem timestamp tick could be served a
+  stale cached report** (pre-existing). The stat fingerprint is no longer
+  stored while a source file or resolver input is less than 2 s older than the
+  scan; the next run re-checks those files and re-arms the fast path.
+
 ## [1.7.0] - 2026-11-27
 
 ### Added

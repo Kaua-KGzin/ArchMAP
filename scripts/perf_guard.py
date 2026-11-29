@@ -9,11 +9,13 @@ Two checks on deterministic synthetic projects (no cache):
 2. Absolute (needs a same-platform baseline row): the time for ``--files``
    files must stay within ``--max-ratio`` of the matching row in the baseline
    file. With no row measured on this platform the check is skipped, because
-   numbers from another machine say nothing about this one.
+   numbers from another machine say nothing about this one. With ``--runner``
+   only rows whose ``machine.runner`` equals the tag count (CI passes
+   ``github-ubuntu-latest``, so a Termux row, also ``Linux-...``, never does).
 
 Usage:
     python scripts/perf_guard.py --baseline benchmarks/baseline.json \
-        --files 5000 --shape cycle --max-ratio 2.0
+        --files 5000 --shape cycle --max-ratio 2.0 [--runner github-ubuntu-latest]
 
 Exit code 0 when every active check passes, 1 on a regression.
 """
@@ -45,14 +47,26 @@ def _platform_family(name: str) -> str:
     return name.split("-", 1)[0].lower()
 
 
-def baseline_seconds(baseline: dict[str, Any], files: int, shape: str) -> float | None:
-    """Time of the matching row measured on this platform, or ``None``."""
+def baseline_seconds(
+    baseline: dict[str, Any], files: int, shape: str, runner: str | None = None
+) -> float | None:
+    """Time of the first matching row, or ``None``.
+
+    With ``runner``, a row matches when its ``machine.runner`` is that tag (rows
+    without a ``machine`` count as ``windows-desktop``); without it, when it was
+    measured on this platform family.
+    """
+    import benchmark
+
     here = _platform_family(platform.platform())
     for row in baseline.get("rows", []):
         if (row.get("files"), row.get("shape"), row.get("language")) != (files, shape, LANGUAGE):
             continue
-        machine = row.get("machine") or baseline.get("machine") or {}
-        if _platform_family(str(machine.get("platform", ""))) == here:
+        machine = benchmark.row_machine(baseline, row)
+        if runner is not None:
+            if machine.get("runner") == runner:
+                return float(row["seconds"])
+        elif _platform_family(str(machine.get("platform", ""))) == here:
             return float(row["seconds"])
     return None
 
@@ -64,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shape", choices=["layered", "hub", "cycle"], default="cycle")
     parser.add_argument("--max-ratio", type=float, default=2.0)
     parser.add_argument("--max-scaling", type=float, default=6.0)
+    parser.add_argument(
+        "--runner", help="only baseline rows with this machine.runner tag count (absolute check)"
+    )
     args = parser.parse_args(argv)
 
     failures: list[str] = []
@@ -86,9 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     baseline: dict[str, Any] = {}
     if baseline_path.is_file():
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    reference = baseline_seconds(baseline, args.files, args.shape)
+    reference = baseline_seconds(baseline, args.files, args.shape, args.runner)
     if reference is None:
-        print(f"absolute: no same-platform baseline, skipped ({args.files} {args.shape})")
+        which = args.runner or "same-platform"
+        print(f"absolute: no {which} baseline, skipped ({args.files} {args.shape})")
     else:
         took = measure_seconds(args.files, args.shape)
         print(f"absolute: {args.files} {args.shape} took {took:.3f} s, baseline {reference:.3f} s")

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -14,6 +15,23 @@ SRC = ROOT / "src"
 
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+
+@pytest.fixture
+def age_files() -> Callable[..., None]:
+    """Move every file's mtime into the past, out of the cache's racy window.
+
+    A file written less than ``RACY_WINDOW_NS`` before a scan does not arm the
+    stat fast path; tests that expect a fast-path hit age their project first.
+    """
+
+    def _age(root: Path, seconds: int = 60) -> None:
+        for path in Path(root).rglob("*"):
+            if path.is_file():
+                stat = path.stat()
+                os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns - seconds * 1_000_000_000))
+
+    return _age
 
 
 @pytest.fixture

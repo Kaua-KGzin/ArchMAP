@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from archmap.core.parser import parse_project
 from archmap.core.parser.cpp_parser import CppParser
-from archmap.core.parser.project_parser import parse_project
 
 
 def test_cpp_parser_regex_extraction() -> None:
