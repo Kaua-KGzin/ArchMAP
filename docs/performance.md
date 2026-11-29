@@ -74,7 +74,8 @@ change. Two layers are stored under `.archmap/` in the project:
 Three cases, from cheapest to dearest:
 
 1. **Nothing changed.** The stat fingerprint matches and the stored report is
-   served without reading any file.
+   served without reading any file. Right after an edit this case waits one
+   run: see "What invalidates it".
 2. **A file changed, but the resolved graph is the same** (for example a body
    edit that adds or removes no import). Only the changed file is read and
    parsed. Import resolution still runs for every file; because the graph it
@@ -89,8 +90,13 @@ inputs. Only `metrics.analysisQuality.timingsMs` and
 
 **What invalidates it.** A file's index entry is reused only while its size and
 mtime match, or its SHA-256 is unchanged. Files modified within 2 s of the
-index being saved are always re-hashed, so an edit on a filesystem with coarse
-timestamps is never missed. The whole index is dropped when the ArchMAP
+index being saved are always re-hashed. The same rule applies to the stored
+report: when a source file or resolver input was modified within 2 s of the
+run's scan, the report is saved without its stat fingerprint, so the next run
+re-checks the files instead of taking the fast path, and arms it again once
+they are older. A same-size edit that leaves the mtime unchanged is therefore
+not missed on filesystems whose timestamp tick is 2 s or finer (HFS+, FAT,
+exFAT and the usual Linux, macOS and Windows filesystems). The whole index is dropped when the ArchMAP
 version, the Python minor version, the tree-sitter and grammar versions or the
 `[analysis]` configuration (except `[analysis.limits]`) change. The stored
 report is not served when its schema changes (now 5), when the analysis inputs

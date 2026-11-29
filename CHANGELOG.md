@@ -36,6 +36,12 @@ All notable changes to this project are documented in this file.
   `.archmap-cache.json` left by older versions is no longer read and can be
   deleted.
 
+### Fixed
+- **A same-size edit within one filesystem timestamp tick could be served a
+  stale cached report** (pre-existing). The stat fingerprint is no longer
+  stored while a source file or resolver input is less than 2 s older than the
+  scan; the next run re-checks those files and re-arms the fast path.
+
 ## [1.7.0] - 2026-11-27
 
 ### Added
