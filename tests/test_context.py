@@ -167,4 +167,30 @@ def test_neighbor_share_does_not_inflate_matched_hubs(tmp_path: Path) -> None:
     )
     assert _position(result, "devices/tcp_printer.py") == 1
     hub = _position(result, "shared/types.py")
-    assert hub is not None and hub > 2
+    assert hub is None or hub > 2  # below the relevance floor is fine too
+
+
+def test_budget_is_not_padded_with_barely_relevant_files(tmp_path: Path) -> None:
+    """Leftover budget stays unused rather than filled with near-zero scores.
+
+    Field test: answers ended with files scoring 2-13 % of the best one (mostly
+    ``__init__.py`` neighbors of a weak match) just because they were small.
+    """
+    files = {"pkg/__init__.py": "", "other/__init__.py": ""}
+    files["pkg/fingerprint.py"] = _body(300, fingerprint=12, resolver=6, cache=4)
+    files["other/notes.py"] = _body(300, cache=1)  # one passing mention
+    for i in range(6):
+        files[f"other/helper_{i}.py"] = "from other import notes\n" + _body(40)
+    for i in range(30):
+        files[f"misc/module_{i}.py"] = _body(200)
+    result = rank_relevant_files(
+        _write(tmp_path, files), "cache fingerprint for resolver inputs", budget_tokens=100_000
+    )
+    best = result["files"][0]
+    assert best["file"] == "pkg/fingerprint.py"
+    floor = best["score"] * 0.15
+    assert all(
+        item["score"] >= floor for item in result["files"] if item["role"] == "neighbor"
+    )
+    # A weak match of its own still counts: it mentions the task.
+    assert _position(result, "other/notes.py") is not None
