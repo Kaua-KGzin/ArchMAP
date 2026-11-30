@@ -147,3 +147,34 @@ def test_audit_rejects_files(tmp_path: Path) -> None:
     target.write_text("x")
     with pytest.raises(NotADirectoryError):
         audit_project(target)
+
+
+def test_code_and_taint_skip_gitignored_files(tmp_path: Path) -> None:
+    """Code sinks in files git ignores never ship; secrets there stay, at lower severity.
+
+    Field test: a gitignored build bundle (``wwwroot/assets/index-*.js``) got a
+    medium CODE finding and the audit lowered taint over hundreds of ignored files.
+    """
+    sink = "export function show(el, html) {\n  el.innerHTML = html;\n}\n"
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "view.js").write_text(sink, encoding="utf-8")
+    (tmp_path / "wwwroot" / "assets").mkdir(parents=True)
+    (tmp_path / "wwwroot" / "assets" / "index-abc.js").write_text(sink, encoding="utf-8")
+    (tmp_path / "wwwroot" / "assets" / "keys.js").write_text(
+        f"const k = '{AWS_KEY}';\n", encoding="utf-8"
+    )
+    (tmp_path / "new.js").write_text(sink, encoding="utf-8")  # untracked, not ignored
+    (tmp_path / ".gitignore").write_text("wwwroot/\n", encoding="utf-8")
+    try:
+        _git(tmp_path, "init", "-q")
+        _git(tmp_path, "add", "src/view.js", ".gitignore")
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("git not available")
+
+    findings = audit_project(tmp_path)["findings"]
+    code_files = {f["file"] for f in findings if f["id"].startswith(("CODE-", "TAINT-"))}
+    assert "src/view.js" in code_files
+    assert "new.js" in code_files  # about to be committed: still checked
+    assert not any(f.startswith("wwwroot/") for f in code_files)
+    secret = next(f for f in findings if f["file"] == "wwwroot/assets/keys.js")
+    assert secret["severity"] == "low"
