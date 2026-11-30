@@ -247,7 +247,7 @@ def test_read_pass_stats_each_source_file_once(tmp_path, monkeypatch):
     real_stat = Path.stat
 
     def counting_stat(self, *args, **kwargs):
-        # Not ``self.resolve()``: on CPython 3.12 POSIX it calls ``stat()``
+        # Not ``self.resolve()``: on CPython <= 3.12 POSIX it calls ``stat()``
         # itself, which would recurse into this patch forever.
         resolved = Path(os.path.realpath(self))
         if resolved in sources:

@@ -1,6 +1,7 @@
 """Report cache (``.archmap/cache.json``): size cap, one load per run, shared discovery."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -120,8 +121,11 @@ def _count_stats(monkeypatch: pytest.MonkeyPatch, paths: set[Path]) -> list[Path
     real_stat = Path.stat
 
     def stat(self: Path, *args: Any, **kwargs: Any) -> Any:
-        if self.resolve() in paths:
-            calls.append(self.resolve())
+        # Not ``self.resolve()``: on CPython <= 3.12 POSIX it calls ``stat()``
+        # itself, which would recurse into this patch forever.
+        resolved = Path(os.path.realpath(self))
+        if resolved in paths:
+            calls.append(resolved)
         return real_stat(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, "stat", stat)
