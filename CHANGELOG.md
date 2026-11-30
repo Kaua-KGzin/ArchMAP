@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **.NET test projects counted as production code.** `tests/` was skipped,
+  but a test project such as `Acme.Api.Tests/` was not, so its files entered
+  the graph. On a 242-file C#/TypeScript solution, 46 test files were 10 of
+  the 26 god modules and 7 of the 27 dependency explosions, and lowered the
+  health score (34; 39 without them). Folders ending in `.Tests`, `.Test`,
+  `.UnitTests`, `.IntegrationTests` or `.Specs` are now skipped like
+  `tests/`, and still read for test-to-source mapping.
 - **`archmap context` (and the MCP `get_relevant_context` tool) ranked the
   file named after the task too low.** On a real 242-file C#/TypeScript
   project, "change how receipts are printed on the TCP printer" put
