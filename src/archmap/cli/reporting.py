@@ -95,7 +95,12 @@ def print_project_explanation(report: dict[str, Any]) -> None:
         return
 
     print("\n[explain] Project summary")
-    print(f"Style: {explanation.get('architecture', 'Custom')}")
+    # One style claim: the analyzer's (also printed as "Detected style"). The
+    # explainer only reads folder names, so it is labelled as such.
+    style = (report.get("architecture") or {}).get("detectedStyle") or {}
+    if style.get("name"):
+        print(f"Style: {style['name']}")
+    print(f"Folder layout: {explanation.get('architecture', 'Custom')}")
     simple_text = str(explanation.get("simple", "")).strip()
     technical_text = str(explanation.get("technical", "")).strip()
     if simple_text:
