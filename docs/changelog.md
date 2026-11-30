@@ -21,6 +21,10 @@ All notable changes to this project are documented in this file.
   first in all five tasks measured on that project (was 12, 1, 43, 4, 3) and
   in four of six on ArchMAP's own source (the other two are second; was
   1, 6, 4, 1, 4, 4).
+- `archmap context` no longer pads the token budget with neighbors far less
+  relevant than the best file (below 15 % of its score; measured on two real
+  projects, every such pick was a neighbor with no match of its own, mostly an
+  `__init__.py`). Files that match the task themselves are always eligible.
 
 ## [1.8.0] - 2026-11-30
 
