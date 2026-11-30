@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from archmap.core.analyzer.test_mapping import is_test_file
 from archmap.utils.file_utils import normalize_file_id
 
 GROUP_WRAPPERS = {"src", "app", "lib", "packages", "services"}
@@ -103,8 +104,16 @@ def suggest_architecture(report: dict[str, Any], max_groups: int = 8) -> dict:
     file_set = set(file_ids)
     adjacency = _build_file_adjacency(report.get("edges", []), file_set)
     current_groups = {file_id: _current_group(file_id) for file_id in file_ids}
+    # A token in most paths (a solution prefix such as "archlab" in every
+    # "Archlab.*" project) says nothing about grouping, but it collected a vote
+    # from every neighbor and pulled files into a made-up group named after it.
+    token_files = Counter(t for f in file_ids for t in set(_meaningful_tokens(f)))
+    common = frozenset(t for t, n in token_files.items() if n * 2 > len(file_ids))
     assignments = {
-        file_id: _suggest_group_for_file(file_id, adjacency[file_id], current_groups)
+        # Tests stay where they are: moving one out of its test folder or test
+        # project (.NET) is a style change, and in .NET it breaks the build.
+        file_id: current_groups[file_id] if is_test_file(file_id)
+        else _suggest_group_for_file(file_id, adjacency[file_id], current_groups, common)
         for file_id in file_ids
     }
     assignments = _collapse_small_groups(assignments, max_groups=max(2, max_groups))
@@ -189,6 +198,7 @@ def _suggest_group_for_file(
     file_id: str,
     neighbors: set[str],
     current_groups: dict[str, str],
+    common: frozenset[str] = frozenset(),
 ) -> str:
     """Suggest a target group using file-name hints plus dependency proximity.
 
@@ -203,14 +213,16 @@ def _suggest_group_for_file(
         scores[current_group] += 4 if current_group in GENERIC_TOKENS else 6
 
     for token in _meaningful_tokens(file_id):
-        scores[token] += 3
+        if token not in common:
+            scores[token] += 3
 
     for neighbor in neighbors:
         neighbor_group = current_groups.get(neighbor, "")
         if neighbor_group:
             scores[neighbor_group] += 1 if neighbor_group in GENERIC_TOKENS else 2
         for token in _meaningful_tokens(neighbor):
-            scores[token] += 1
+            if token not in common:
+                scores[token] += 1
 
     if scores:
         return sorted(scores.items(), key=lambda item: (-item[1], item[0]))[0][0]
@@ -315,6 +327,12 @@ def _summary_for_groups(groups: list[dict]) -> str:
 
 
 def _target_path_for_file(file_id: str, group: str, group_basename_counts: Counter[str]) -> str:
+    current, folder, rest = _split_group(file_id)
+    if current == group and folder:
+        # Already in the right group: keep its sub-folders and the folder's own
+        # spelling. Only a wrapper such as ``src/`` is dropped.
+        return normalize_file_id(f"{folder}/{rest}")
+
     basename = Path(file_id).name
     if group_basename_counts[basename] == 1:
         return normalize_file_id(f"{group}/{basename}")
@@ -323,40 +341,41 @@ def _target_path_for_file(file_id: str, group: str, group_basename_counts: Count
     suffix = Path(file_id).suffix
     parent_tokens = [
         token
-        for token in _meaningful_tokens(Path(file_id).parent.as_posix())
+        for token in _meaningful_tokens(Path(file_id).parent.as_posix(), is_file=False)
         if token != group
     ]
     qualifier = parent_tokens[0] if parent_tokens else _fallback_parent_qualifier(file_id, group)
     return normalize_file_id(f"{group}/{qualifier}-{stem}{suffix}")
 
 
+def _split_group(file_id: str) -> tuple[str, str, str]:
+    """``(group, group folder as spelled, path inside it)`` for a file.
+
+    Only the last segment is the file: ``Shop.Api/`` is a folder even though it
+    looks like it has an extension (every .NET project folder does).
+    """
+    parts = [part for part in normalize_file_id(file_id).split("/") if part and part != "."]
+    if len(parts) < 2:
+        return "shared", "", "/".join(parts)
+    if parts[0].casefold() in GROUP_WRAPPERS and len(parts) > 2:
+        return parts[1].casefold(), parts[1], "/".join(parts[2:])
+    return parts[0].casefold(), parts[0], "/".join(parts[1:])
+
+
 def _current_group(file_id: str) -> str:
+    return _split_group(file_id)[0]
+
+
+def _meaningful_tokens(path_value: str, *, is_file: bool = True) -> list[str]:
     parts = [
-        part.casefold()
-        for part in normalize_file_id(file_id).split("/")
+        part for part in normalize_file_id(path_value).casefold().split("/")
         if part and part != "."
     ]
-    if not parts:
-        return "shared"
-    if len(parts) == 1:
-        return "shared"
-    if parts[0] in GROUP_WRAPPERS and len(parts) > 1:
-        if Path(parts[1]).suffix:
-            return parts[0]
-        return parts[1]
-    if Path(parts[0]).suffix:
-        return "shared"
-    return parts[0]
-
-
-def _meaningful_tokens(path_value: str) -> list[str]:
-    normalized = normalize_file_id(path_value).casefold()
     tokens: list[str] = []
-    for part in normalized.split("/"):
-        if not part or part == ".":
-            continue
-        stem = Path(part).stem.casefold()
-        for token in TOKEN_PATTERN.findall(stem):
+    for index, part in enumerate(parts):
+        # Only a file name has an extension to drop; "shop.api" is a folder.
+        name = Path(part).stem if is_file and index == len(parts) - 1 else part
+        for token in TOKEN_PATTERN.findall(name):
             if token not in GENERIC_TOKENS and len(token) > 1:
                 tokens.append(token)
     return tokens

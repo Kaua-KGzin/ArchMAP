@@ -64,7 +64,9 @@ def test_suggest_architecture_groups_files_by_domain_proximity() -> None:
     assert "dependency proximity" in suggestions["groups"][0]["reason"]
 
 
-def test_suggest_architecture_qualifies_duplicate_file_names() -> None:
+def test_files_already_in_their_group_keep_sub_folders() -> None:
+    """Same-named files in sub-folders of one group stay put (only ``src/`` is dropped);
+    flattening them used to force renames such as ``auth/api-index.ts``."""
     report = {
         "nodes": [
             {"id": "src/auth/index.ts", "type": "file"},
@@ -76,11 +78,11 @@ def test_suggest_architecture_qualifies_duplicate_file_names() -> None:
     suggestions = suggest_architecture(report, max_groups=4)
 
     assert suggestions["suggestedLayout"] == {
-        "auth": ["auth/api-index.ts", "auth/auth-index.ts"],
+        "auth": ["auth/api/index.ts", "auth/index.ts"],
     }
 
 
-def test_suggest_architecture_uses_parent_name_when_tokens_are_not_meaningful() -> None:
+def test_files_already_in_their_group_keep_unmeaningful_sub_folders() -> None:
     report = {
         "nodes": [
             {"id": "src/auth/index.ts", "type": "file"},
@@ -92,7 +94,7 @@ def test_suggest_architecture_uses_parent_name_when_tokens_are_not_meaningful() 
     suggestions = suggest_architecture(report, max_groups=4)
 
     assert suggestions["suggestedLayout"] == {
-        "auth": ["auth/auth-index.ts", "auth/x-index.ts"],
+        "auth": ["auth/index.ts", "auth/x/index.ts"],
     }
 
 
@@ -122,3 +124,47 @@ def test_generate_refactor_script_supports_bash_output() -> None:
         "mkdir -p 'payments'",
         "mv 'src/payments/payment.py' 'payments/payment.py'",
     ]
+
+
+def test_dotted_project_folders_are_folders_not_files() -> None:
+    """.NET-style ``Shop.Api/`` folders: no 'shared' bucket, no lowercased or flattened moves.
+
+    Field test: on a real ``Archlab.Backend/`` + ``Archlab.Backend.Tests/`` solution
+    the suggester put 199 files in a 'shared' group, named another 'archlab', and
+    proposed moving 240 files out of their project folders.
+    """
+    files = [
+        "Shop.Api/Services/OrderService.cs",
+        "Shop.Api/Services/PaymentService.cs",
+        "Shop.Api/Domain/Order.cs",
+        "Shop.Api/Domain/Payment.cs",
+        "Shop.Api.Tests/Services/OrderServiceTests.cs",
+        "Shop.Api.Tests/Services/PaymentServiceTests.cs",
+        "web/src/pages/Orders.tsx",
+        "web/src/api/orders.ts",
+    ]
+    edges = [
+        ("Shop.Api/Services/OrderService.cs", "Shop.Api/Domain/Order.cs"),
+        ("Shop.Api/Services/PaymentService.cs", "Shop.Api/Domain/Payment.cs"),
+        ("Shop.Api.Tests/Services/OrderServiceTests.cs", "Shop.Api/Services/OrderService.cs"),
+        ("Shop.Api.Tests/Services/PaymentServiceTests.cs", "Shop.Api/Services/PaymentService.cs"),
+        # An integration test touches several production files: the solution-wide
+        # "shop" token used to pull it into a made-up "shop" group.
+        ("Shop.Api.Tests/Services/PaymentServiceTests.cs", "Shop.Api/Domain/Payment.cs"),
+        ("Shop.Api.Tests/Services/PaymentServiceTests.cs", "Shop.Api/Domain/Order.cs"),
+        ("Shop.Api.Tests/Services/PaymentServiceTests.cs", "Shop.Api/Services/OrderService.cs"),
+        ("web/src/pages/Orders.tsx", "web/src/api/orders.ts"),
+    ]
+    report = {
+        "nodes": [{"id": f, "type": "file"} for f in files],
+        "edges": [{"source": s, "target": t} for s, t in edges],
+    }
+    suggestions = suggest_architecture(report)
+    groups = {g["name"] for g in suggestions["groups"]}
+    assert "shared" not in groups
+    assert suggestions["groupAssignments"]["Shop.Api/Domain/Order.cs"] == "shop.api"
+    assert suggestions["groupAssignments"]["Shop.Api.Tests/Services/OrderServiceTests.cs"] == (
+        "shop.api.tests"
+    )
+    # A well-placed solution needs no moves: nothing flattened, nothing lowercased.
+    assert suggestions["moves"] == []
