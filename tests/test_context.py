@@ -64,3 +64,107 @@ def test_context_cli(report: dict, capsys: pytest.CaptureFixture[str]) -> None:
     assert result["files"][0]["file"] == "billing.py"
     assert main(["context", "invoice total", root]) == 0
     assert "billing.py" in capsys.readouterr().out
+
+
+def _write(root: Path, files: dict[str, str]) -> dict:
+    for rel, body in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    return dict(analyze_project(root, use_cache=False))
+
+
+def _filler(count: int) -> dict[str, str]:
+    """Unrelated modules, so term rarity (IDF) behaves as in a real project."""
+    files = {"misc/__init__.py": ""}
+    for i in range(count):
+        talk = "# how to change the defaults\n" if i % 3 == 0 else ""
+        files[f"misc/module_{i}.py"] = f"{talk}def helper_{i}(value):\n    return value + {i}\n"
+    return files
+
+
+def _position(result: dict, file_id: str) -> int | None:
+    names = [item["file"] for item in result["files"]]
+    return names.index(file_id) + 1 if file_id in names else None
+
+
+def _body(length: int, **counts: int) -> str:
+    """A comment-only module with ``counts`` of each word, padded to ``length`` tokens."""
+    words = [word for word, n in counts.items() for _ in range(n)]
+    words += [f"pad{i}x" for i in range(max(0, length - len(words)))]
+    return "".join(f"# {word}\n" for word in words)
+
+
+def test_file_name_match_beats_body_repetition(tmp_path: Path) -> None:
+    """A file named after the task outranks a long file that names its words in passing.
+
+    Term counts and sizes are the ones measured on a real C#/TS project where
+    1.8.0 ranked ``TcpPrinterLink.cs`` 12th, behind ``frontend/src/types/index.ts``.
+    """
+    files = {"hardware/__init__.py": "", "misc/__init__.py": ""}
+    for i in range(60):  # unrelated modules; a quarter say "how to change"
+        talk = {"change": 1, "how": 1} if i % 4 == 0 else {}
+        files[f"misc/module_{i}.py"] = _body(300, **talk)
+    files["hardware/TcpPrinterLink.py"] = _body(340, tcp=3, printer=4, print=1)
+    files["hardware/device_service.py"] = _body(
+        2800, change=4, how=1, receipt=9, print=26, tcp=2, printer=70
+    )
+    files["types.py"] = _body(1340, change=1, how=2, receipt=1, print=4, tcp=1, printer=8)
+    report = _write(tmp_path, files)
+    task = "change how receipts are printed on the TCP printer"
+    result = rank_relevant_files(report, task, budget_tokens=100_000)
+    named = _position(result, "hardware/TcpPrinterLink.py")
+    passing = _position(result, "types.py")
+    # The printing service that really uses these words may lead; a long file
+    # that names them in passing must not outrank the file named after them.
+    assert named is not None and named <= 2
+    assert passing is None or named < passing
+    # And it fits in the default budget, which the 1.8.0 ranking missed.
+    assert _position(rank_relevant_files(report, task), "hardware/TcpPrinterLink.py")
+
+
+@pytest.mark.parametrize("target", ["domain/SaleReturn.py", "domain/sale_return.py"])
+def test_adjacent_task_words_match_compound_identifiers(tmp_path: Path, target: str) -> None:
+    """'sale return' finds SaleReturn / sale_return, not every file that says 'sale'."""
+    sale = "class Sale:\n    def total(self, sale):\n        return sale.items  # sale total\n"
+    report = _write(tmp_path, {
+        **_filler(40),
+        "domain/__init__.py": "",
+        target: "class Refund:\n    reason: str = ''\n",
+        "domain/sale.py": sale * 15,
+        "domain/sale_item.py": sale * 5,
+        "domain/payment.py": "# sale payment\n" * 5,
+    })
+    task = "add a field to the sale return flow"
+    result = rank_relevant_files(report, task, budget_tokens=100_000)
+    assert _position(result, target) == 1
+
+
+def test_code_keywords_in_the_task_still_count(tmp_path: Path) -> None:
+    """'return' is noise in code but a real word in a task ("sale return")."""
+    assert "return" in rank_relevant_files(
+        _write(tmp_path, {"a.py": "x = 1\n"}), "sale return flow"
+    )["queryTerms"]
+
+
+def test_neighbor_share_does_not_inflate_matched_hubs(tmp_path: Path) -> None:
+    """A widely imported file that barely matches must not ride its importers' scores.
+
+    The neighbor share exists to surface files that do not mention the task;
+    adding it to files that already match turned it into a connectedness bonus
+    that kept hubs (a shared types module, an interface) above the file named
+    after the task.
+    """
+    files = {"shared/__init__.py": "", "devices/__init__.py": "", "ui/__init__.py": ""}
+    files["shared/types.py"] = _body(600, printer=1)
+    for i in range(20):  # a frontend types module has dozens of importers
+        files[f"ui/panel_{i}.py"] = "from shared import types\n" + _body(200, printer=3)
+    files["devices/tcp_printer.py"] = _body(200, tcp=2, printer=2)
+    for i in range(30):  # "tcp" is not rare in a project that talks to devices
+        files[f"misc/module_{i}.py"] = _body(200, tcp=1) if i % 3 == 0 else _body(200)
+    result = rank_relevant_files(
+        _write(tmp_path, files), "tcp printer", budget_tokens=10**6, max_files=60
+    )
+    assert _position(result, "devices/tcp_printer.py") == 1
+    hub = _position(result, "shared/types.py")
+    assert hub is not None and hub > 2
