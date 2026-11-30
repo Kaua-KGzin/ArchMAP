@@ -167,9 +167,14 @@ For scripts, `archmap analyze . --estimate --format json` writes the estimate
 as JSON on stdout, and nothing else. (A normal `analyze --format json` writes
 the report to the `--out` file, so stdout JSON-only applies to the estimate.)
 
-The estimate is a fit to measured runs and is accurate to roughly a factor of
-two. The range is the honest part of it; the worst case is a project made of
-large dependency cycles, which costs more per file than the fit assumes.
+The estimate charges per file and per KB, per language: the per-file term
+comes from the synthetic benchmark grid, the per-KB term from real code
+(Python, TypeScript, C#). Languages not measured yet use the C# row, the
+slowest, so they err on the slow side. Checked on five real projects (three
+not used for the fit), every analysis landed inside the printed range; it is
+accurate to roughly a factor of two. The range is the honest part of it; the
+worst case is a project made of large dependency cycles, which costs more per
+file than the fit assumes.
 
 ## Watch a run: progress line
 
