@@ -5,17 +5,25 @@
   },
   "languages": {
     "python": {
-      "secondsPerFile": 0.0007193937115516063,
-      "secondsPerKb": 0.0
+      "secondsPerFile": 0.0006809362387209686,
+      "secondsPerKb": 0.00041801600902867077
     },
     "typescript": {
-      "secondsPerFile": 0.0007504531784005468,
-      "secondsPerKb": 0.0
+      "secondsPerFile": 0.0005848223798247435,
+      "secondsPerKb": 0.0008810148860415073
+    },
+    "javascript": {
+      "secondsPerFile": 0.0005848223798247435,
+      "secondsPerKb": 0.0008810148860415073
+    },
+    "csharp": {
+      "secondsPerFile": 0.0005848223798247435,
+      "secondsPerKb": 0.0009024420462631413
     }
   },
   "default": {
-    "secondsPerFile": 0.0007193937115516063,
-    "secondsPerKb": 0.0
+    "secondsPerFile": 0.0005848223798247435,
+    "secondsPerKb": 0.0009024420462631413
   },
   "memory": {
     "baseMb": 0.0,
@@ -24,5 +32,6 @@
   "range": {
     "low": 0.5,
     "high": 2.0
-  }
+  },
+  "fittedFrom": "secondsPerFile from the synthetic grid (scripts/fit_estimate.py); secondsPerKb from real code measured on 2026-11-30 (ArchMAP src: 118 .py files, 868 KB; a 242-file C#/TS app: 204 .cs, 1374 KB, 37 .ts/.tsx, 246 KB), total of all stages, scaled to the reference machine. csharp/javascript/default reuse the typescript per-file term; default is the csharp row so unmeasured languages err on the slow side."
 }
