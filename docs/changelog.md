@@ -29,6 +29,21 @@ All notable changes to this project are documented in this file.
   (tracked, or new and not ignored); secrets are still reported everywhere.
   On a real 308-file repository the audit went from 18.9 s to 8 s and from 13
   to 11 findings, both removed findings being false positives.
+- **`archmap improve` (and the map in `archmap explain`) misread .NET solutions.**
+  A project folder such as `Archlab.Backend/` was taken for a file because of
+  the dot, so on a real 242-file solution 199 files fell into a made-up
+  `shared` group, another group was named `archlab`, and 240 files were to be
+  moved, flattened and lowercased out of their projects. Now only the last
+  path segment is a file; a file already in its group keeps its sub-folders
+  and the folder's spelling; a token found in most paths (a solution prefix)
+  no longer votes for a group; and test files stay in their test folder or
+  test project. That solution now gets its five real projects as groups and
+  no moves.
+
+### Changed
+- `improve` no longer flattens sub-folders of a file that is already in the
+  right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
+  `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
 - **`analyze --estimate` was 3-9x too low on real projects.** Its coefficients
   came only from tiny synthetic Python/TypeScript files, with the per-KB term
   fixed at 0 and no C# row, so a 242-file C#/TS app got "<1 s (range <1 s -
