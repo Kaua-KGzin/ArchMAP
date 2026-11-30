@@ -53,6 +53,13 @@ All notable changes to this project are documented in this file.
   `file_risk_scores(report)` rebuilds any file's score from the complete lists
   the report already stores, with the analyzer's own rules (no cache change);
   on two real projects it matches the top-15 entries exactly.
+- **`archmap explain` contradicted itself.** It printed "Detected style:
+  modular_monolith" and, a few lines below, "Style: General Project ... no
+  common patterns" for a real .NET solution with `Services/`, `Domain/`,
+  `Endpoints/` and `Data/` folders. The summary read only each file's
+  top-level folder, so it never saw those. It now reads every folder of the
+  path, knows `endpoints` (API) and `data` (persistence), prints the analyzer's
+  style as "Style" and its own folder heuristic as "Folder layout".
 - **`analyze --estimate` was 3-9x too low on real projects.** Its coefficients
   came only from tiny synthetic Python/TypeScript files, with the per-KB term
   fixed at 0 and no C# row, so a 242-file C#/TS app got "<1 s (range <1 s -
