@@ -6,7 +6,7 @@ Compares architecture between two git refs **or two saved JSON snapshots** and p
 
 ```bash
 # Git refs
-archmap diff <base_ref> <head_ref> [options]
+archmap diff <base_ref> <head_ref> [path] [options]
 
 # JSON snapshots (no git required)
 archmap diff --snapshot-a <file> --snapshot-b <file> [options]
