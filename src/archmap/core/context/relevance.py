@@ -26,6 +26,7 @@ from typing import Any
 MAX_FILE_BYTES = 512 * 1024
 PATH_WEIGHT = 1.0
 NEIGHBOR_SHARE = 0.35
+RELEVANCE_FLOOR = 0.15  # of the best score; neighbors below it are not packed
 BYTES_PER_TOKEN = 4
 _K1 = 1.5
 _B = 0.75
@@ -196,9 +197,15 @@ def rank_relevant_files(
 
     picked: list[dict[str, Any]] = []
     used = 0
+    # The budget is a cap, not a target. A neighbor (no match of its own) far
+    # below the best file is padding: measured, every pick under 15 % of the best
+    # was such a neighbor, mostly an ``__init__.py``. Weak matches still count.
+    floor = scores[ranked[0]] * RELEVANCE_FLOOR if ranked else 0.0
     for file_id in ranked:
         if len(picked) >= max_files:
             break
+        if file_id not in lexical and scores[file_id] < floor:
+            continue
         tokens = max(1, len(texts.get(file_id, "")) // BYTES_PER_TOKEN)
         if used + tokens > budget_tokens and picked:
             continue
