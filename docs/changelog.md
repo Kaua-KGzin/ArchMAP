@@ -60,6 +60,10 @@ All notable changes to this project are documented in this file.
   top-level folder, so it never saw those. It now reads every folder of the
   path, knows `endpoints` (API) and `data` (persistence), prints the analyzer's
   style as "Style" and its own folder heuristic as "Folder layout".
+- `archmap context` no longer pads the token budget with neighbors far less
+  relevant than the best file (below 15 % of its score; measured on two real
+  projects, every such pick was a neighbor with no match of its own, mostly an
+  `__init__.py`). Files that match the task themselves are always eligible.
 - `archmap temporal` cut long paths on the right, printing
   `Archlab.Backend/Services/SaleService.c` and `.../Migrations/PdvDbContex`:
   the file name, the part that tells files apart, was what went. Long paths
