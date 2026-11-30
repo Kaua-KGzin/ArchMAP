@@ -91,6 +91,12 @@ All notable changes to this project are documented in this file.
 - `archmap diff` and `archmap history` take the repository path positionally,
   like every other command (`archmap history .`, `archmap diff main HEAD .`);
   `--repo` still works, and giving two different paths is an error.
+- `archmap context`: a matching file too big for the remaining budget now
+  comes as an excerpt (line ranges around its matches, counted at their own
+  size) instead of being skipped or, when it was the best file, being the whole
+  answer. On ArchMAP itself, "impact analysis is slow on big graphs" used to
+  return one 10,553-token file; it now returns 8 files in budget, with
+  `impact_analyzer.py` second. New fields: `excerpt`, `fileTokens`.
 
 ## [1.8.0] - 2026-11-30
 

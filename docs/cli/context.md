@@ -23,8 +23,13 @@ archmap context "<task>" [path] [--budget TOKENS] [--max-files N] [--json]
    discover one read at a time. These come back with `role: "neighbor"`.
    Files that already match get no share, so a widely imported module does
    not float up just for being imported.
-3. Files are packed in score order into `--budget` tokens (≈ bytes / 4). The
-   best file is always included, even alone over budget.
+3. Files are packed in score order into `--budget` tokens (≈ bytes / 4). A
+   matching file too big for what is left comes as an **excerpt**: the line
+   ranges around its best-matching lines (±12 lines), counted at their own
+   size, so one huge file no longer crowds out everything else. The JSON
+   carries `excerpt: [{start, end}, ...]` and `fileTokens` (the whole file);
+   the text output prints `excerpt: read lines a-b, ...`. The best file is
+   always included, as an excerpt if it alone is over budget.
 
 Each file includes why it was picked, its dependents/imports count, its
 risk score, and its best-matching lines, which often answer the question
