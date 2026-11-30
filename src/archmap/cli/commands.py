@@ -674,6 +674,17 @@ def _repo_path(args: argparse.Namespace) -> str:
     return positional or flag
 
 
+def _fit_path(path: str, width: int) -> str:
+    """``path`` in ``width`` characters, cut on the left so the file name survives.
+
+    Cutting on the right printed "Archlab.Backend/Services/SaleService.c" and
+    "Archlab.Backend/Migrations/PdvDbContex": the part that names the file went.
+    """
+    if len(path) <= width:
+        return path
+    return "…" + path[-(width - 1):]
+
+
 def run_temporal(args: argparse.Namespace) -> int:
     from archmap.core.analyzer.temporal_analyzer import analyze_temporal_coupling
 
@@ -705,8 +716,8 @@ def run_temporal(args: argparse.Namespace) -> int:
     print(header)
     print("  " + "-" * (len(header) - 2))
     for p in pairs:
-        a = p["fileA"][:38]
-        b = p["fileB"][:38]
+        a = _fit_path(p["fileA"], 38)
+        b = _fit_path(p["fileB"], 38)
         print(f"  {a:<40} {b:<40} {p['coChanges']:>10}  {p['couplingStrength']:>8.3f}")
 
     print(f"\n  Total pairs with min {result['minCommits']} co-changes: {result['totalPairs']}")
