@@ -72,6 +72,10 @@ All notable changes to this project are documented in this file.
   languages use the C# row. On five real projects, three of them not used for
   the fit, the old estimate missed all five and the new one puts all five in
   range. `scripts/fit_estimate.py` keeps these measured terms when it refits.
+- `archmap temporal` cut long paths on the right, printing
+  `Archlab.Backend/Services/SaleService.c` and `.../Migrations/PdvDbContex`:
+  the file name, the part that tells files apart, was what went. Long paths
+  are now cut on the left (`…ab.Backend/Services/SaleService.cs`).
 - `archmap context`: a matching file too big for the remaining budget now
   comes as an excerpt (line ranges around its matches, counted at their own
   size) instead of being skipped or, when it was the best file, being the whole
