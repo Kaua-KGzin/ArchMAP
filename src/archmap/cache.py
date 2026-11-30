@@ -20,7 +20,8 @@ _MAX_CACHE_BYTES = 256 * 1024 * 1024
 # Bump when an analysis change must invalidate reports cached by the same version.
 # 4: capped impactedFiles (impactedFilesTruncated) and the soft time budget.
 # 5: incremental analysis (analysisQuality.incremental, the analysis-input key).
-_REPORT_SCHEMA = 5
+# 6: cycleDetails[].kind and metrics.entityCycleCount (entity navigation cycles).
+_REPORT_SCHEMA = 6
 
 
 @dataclasses.dataclass(frozen=True)

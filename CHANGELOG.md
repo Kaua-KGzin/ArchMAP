@@ -59,6 +59,17 @@ All notable changes to this project are documented in this file.
   no moves.
 
 ### Changed
+- **EF Core entity cycles weighed like code cycles.** Entities that reference
+  each other from both ends of a relation (`Sale.Customer` /
+  `Customer.Sales`) form a dependency cycle, the intended shape of an EF
+  model. On a 242-file C#/TypeScript solution they were 3 of 6 cycles, each a
+  high-severity finding. A cycle whose members are linked only by
+  auto-property navigation properties is now an *entity navigation cycle*:
+  `kind: "entity"` in `cycleDetails`, `metrics.entityCycleCount`, a
+  low-severity finding, and 3 health points instead of 12 (code and entity
+  cycles still share the 30-point cap, listed as separate drivers). Any other
+  use of the other entity (a method call, a static member) keeps it a code
+  cycle. C# only for now. `--fail-on-cycles` still counts every cycle.
 - `improve` no longer flattens sub-folders of a file that is already in the
   right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
   `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
