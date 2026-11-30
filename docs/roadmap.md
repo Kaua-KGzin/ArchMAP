@@ -5,7 +5,7 @@
 
 ## v1.7.0 (2026-11-27) — predictable cost at scale
 
-Released; see the [changelog](changelog.md#170---2026-11-27):
+Released; see the [changelog](changelog.md#170-2026-11-27):
 
 - **Stage timings**, a fast **SCC-based impact analysis** with a 200-entry list
   cap, and faster discovery and parsing.
@@ -20,7 +20,7 @@ they are now targeted at v1.9.0 (see below).
 
 ## v1.8.0 (2026-11-30) — incremental analysis
 
-Released; see the [changelog](changelog.md#180---2026-11-30):
+Released; see the [changelog](changelog.md#180-2026-11-30):
 
 - **Incremental analysis**: a repeat run re-reads and re-parses only the files
   that changed and reuses the stored graph analysis when the resolved graph is
