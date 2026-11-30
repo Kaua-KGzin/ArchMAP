@@ -48,6 +48,9 @@ DEFAULT_IGNORE_DIRS = {
     "tests",
     "examples",
 }
+# .NET keeps tests in projects of their own (`Acme.Api.Tests`, `Acme.UnitTests`),
+# skipped like ``tests/``. Matched against the end of a folder name, casefolded.
+TEST_PROJECT_SUFFIXES = (".tests", ".test", ".unittests", ".integrationtests", ".specs")
 
 
 # Third-party code copied into a repository. It is kept in the graph (it is
@@ -129,7 +132,10 @@ def should_ignore_parts(
     parts: Iterable[str], extra_ignored_dirs: Iterable[str] | None = None
 ) -> bool:
     ignored_dirs = _ignored_dir_names(extra_ignored_dirs)
-    return any(part.casefold() in ignored_dirs for part in parts)
+    return any(
+        part.casefold() in ignored_dirs or part.casefold().endswith(TEST_PROJECT_SUFFIXES)
+        for part in parts
+    )
 
 
 def discover_source_files(
@@ -185,9 +191,12 @@ def walk_project_files(
     With ``respect_gitignore`` the files and directories git reports as
     ignored are skipped too (see :func:`git_ignored_paths`); outside a git
     work tree, or without git, nothing extra is skipped. ``unignore`` lifts
-    names from the built-in set (test discovery walks ``tests/``).
+    names from the built-in set (test discovery walks ``tests/``); listing a
+    suffix from :data:`TEST_PROJECT_SUFFIXES` there lifts it too.
     """
-    ignored = _ignored_dir_names(extra_ignored_dirs) - {d.casefold() for d in unignore}
+    lifted = {d.casefold() for d in unignore}
+    ignored = _ignored_dir_names(extra_ignored_dirs) - lifted
+    suffixes = tuple(s for s in TEST_PROJECT_SUFFIXES if s not in lifted)
     git_dirs: set[str] = set()
     git_files: set[str] = set()
     if respect_gitignore:
@@ -197,7 +206,11 @@ def walk_project_files(
         rel = base.relative_to(project_root).as_posix() if git_dirs or git_files else ""
         prefix = "" if rel == "." else rel + "/"
         dirnames[:] = [
-            d for d in dirnames if d.casefold() not in ignored and prefix + d not in git_dirs
+            d
+            for d in dirnames
+            if d.casefold() not in ignored
+            and not (suffixes and d.casefold().endswith(suffixes))
+            and prefix + d not in git_dirs
         ]
         for name in filenames:
             if git_files and prefix + name in git_files:
