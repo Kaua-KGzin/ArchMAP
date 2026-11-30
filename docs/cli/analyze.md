@@ -281,3 +281,5 @@ Detected style          layered (82%)
 ```
 
 See the [API Reference](../api.md) for the full JSON schema.
+
+The terminal summary and insights are in English; `--lang pt` (or `ARCHMAP_LANG=pt`) prints them in Portuguese. The JSON report always stores English.

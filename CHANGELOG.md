@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **The CLI narrative is English by default.** `analyze`, `explain` and `serve`
+  printed English output with a Portuguese summary and insights ("Cuidado: A
+  arquitetura está em um estado instável"). They are now English; `--lang pt`
+  or `ARCHMAP_LANG=pt` renders them in Portuguese, headings included. The
+  report stores English, and the text is rendered from the report's data at
+  print time, so a cached report never prints stale or mixed-language text.
+
 ### Fixed
 - **`archmap explain` contradicted itself.** It printed "Detected style:
   modular_monolith" and, a few lines below, "Style: General Project ... no

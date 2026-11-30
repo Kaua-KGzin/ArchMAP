@@ -126,3 +126,5 @@ with authentication in front if remote access is required.
 
 - Press `Ctrl+C` to stop the server.
 - The UI `Refresh` button triggers `POST /api/reanalyze`, so a restart is not required.
+
+The terminal summary and insights are in English; `--lang pt` (or `ARCHMAP_LANG=pt`) prints them in Portuguese. The JSON report always stores English.

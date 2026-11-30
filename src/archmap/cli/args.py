@@ -72,6 +72,15 @@ def apply_default_command(args: argparse.Namespace) -> None:
     args.sarif = None
 
 
+def _add_lang(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--lang",
+        choices=["en", "pt"],
+        default=None,
+        help="language of the narrative summary and insights (default: en, or ARCHMAP_LANG)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="archmap",
@@ -93,6 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         help="Simulate the architectural impact of changing this file.",
     )
+    _add_lang(analyze_parser)
     analyze_parser.add_argument(
         "--include-insights",
         action=argparse.BooleanOptionalAction,
@@ -276,6 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="automatically reload graph in browser when files change",
     )
+    _add_lang(serve_parser)
     serve_parser.add_argument(
         "--parallel",
         action=argparse.BooleanOptionalAction,
@@ -305,6 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
         "explain",
         help="summarize the project with a simple architecture view",
     )
+    _add_lang(explain_parser)
     explain_parser.add_argument("path", nargs="?", default=".")
     explain_parser.add_argument("--json", action="store_true")
     explain_parser.add_argument(

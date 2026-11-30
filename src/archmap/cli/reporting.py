@@ -66,47 +66,78 @@ def export_outputs(
     return result
 
 
-def print_human_insights(report: dict[str, Any]) -> None:
+_HEADINGS: dict[str, dict[str, str]] = {
+    "en": {
+        "reading": "Architectural reading", "summary": "Summary", "none": "No summary available.",
+        "problems": "Problems", "steps": "Next steps", "project": "Project summary",
+        "style": "Style", "layout": "Folder layout", "technical": "Technical view",
+    },
+    "pt": {
+        "reading": "Leitura arquitetural", "summary": "Resumo", "none": "Sem resumo disponível.",
+        "problems": "Problemas", "steps": "Próximos passos", "project": "Resumo do projeto",
+        "style": "Estilo", "layout": "Organização das pastas", "technical": "Visão técnica",
+    },
+}
+
+
+def print_human_insights(report: dict[str, Any], lang: str = "en") -> None:
+    from archmap.core.analyzer.human_analyzer import analyze_human
+    from archmap.i18n import normalize_lang
+
+    lang = normalize_lang(lang)
     insights = report.get("insights")
     if not insights:
         return
+    # Rendered from the report's data, not its stored text: a report cached by an
+    # older version (or in another language) would otherwise print stale words.
+    # A hand-built report with no analysis data keeps its own text.
+    if any(key in report for key in ("cycles", "risks", "architecture")):
+        insights = analyze_human(report, lang)
+    words = _HEADINGS[lang]
 
     status = str(insights.get("status", "ok")).upper()
-    print("\n[insight] Architectural reading")
+    print(f"\n[insight] {words['reading']}")
     print(f"Status: {status}")
-    print(f"Summary: {insights.get('message', 'No summary available.')}")
+    print(f"{words['summary']}: {insights.get('message', words['none'])}")
 
     problems = insights.get("problems") or []
     if problems:
-        print("Problems:")
+        print(f"{words['problems']}:")
         for problem in problems:
             print(f"  - {problem}")
 
     actions = insights.get("actions") or []
     if actions:
-        print("Next steps:")
+        print(f"{words['steps']}:")
         for action in actions:
             print(f"  - {action}")
 
 
-def print_project_explanation(report: dict[str, Any]) -> None:
+def print_project_explanation(report: dict[str, Any], lang: str = "en") -> None:
+    from archmap.core.analyzer.project_explainer import explain_project
+    from archmap.i18n import normalize_lang
+
+    lang = normalize_lang(lang)
     explanation = report.get("explanation")
     if not explanation:
         return
+    if report.get("nodes") is not None:  # same reason as in print_human_insights
+        explanation = explain_project(report.get("nodes", []), report.get("edges", []), lang)
+    words = _HEADINGS[lang]
 
-    print("\n[explain] Project summary")
+    print(f"\n[explain] {words['project']}")
     # One style claim: the analyzer's (also printed as "Detected style"). The
     # explainer only reads folder names, so it is labelled as such.
     style = (report.get("architecture") or {}).get("detectedStyle") or {}
     if style.get("name"):
-        print(f"Style: {style['name']}")
-    print(f"Folder layout: {explanation.get('architecture', 'Custom')}")
+        print(f"{words['style']}: {style['name']}")
+    print(f"{words['layout']}: {explanation.get('architecture', 'Custom')}")
     simple_text = str(explanation.get("simple", "")).strip()
     technical_text = str(explanation.get("technical", "")).strip()
     if simple_text:
         print(simple_text)
     if technical_text:
-        print("Technical view:")
+        print(f"{words['technical']}:")
         print(technical_text)
 
 

@@ -294,17 +294,17 @@ def test_run_explain_prints_simple_view(monkeypatch) -> None:
     monkeypatch.setattr(
         cli_commands,
         "print_human_insights",
-        lambda payload: calls.append(("insights", payload)),
+        lambda payload, *_: calls.append(("insights", payload)),
     )
     monkeypatch.setattr(
         cli_commands,
         "print_project_explanation",
-        lambda payload: calls.append(("explanation", payload)),
+        lambda payload, *_: calls.append(("explanation", payload)),
     )
     monkeypatch.setattr(
         cli_commands,
         "print_simple_map",
-        lambda payload: calls.append(("simple_map", payload)),
+        lambda payload, *_: calls.append(("simple_map", payload)),
     )
 
     args = Namespace(path="repo", json=False, max_groups=5, parallel=True)

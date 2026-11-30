@@ -67,7 +67,7 @@ def test_analyze_human_with_cycles() -> None:
         },
     }
 
-    result = analyze_human(report)
+    result = analyze_human(report, lang="pt")
     assert any("círculo" in p for p in result["problems"])
 
 
@@ -83,7 +83,7 @@ def test_analyze_human_with_god_modules() -> None:
         },
     }
 
-    result = analyze_human(report)
+    result = analyze_human(report, lang="pt")
     assert any("divindades" in p for p in result["problems"])
     assert any("big_file" in a for a in result["actions"])
 
@@ -100,7 +100,7 @@ def test_analyze_human_with_layer_violations() -> None:
         },
     }
 
-    result = analyze_human(report)
+    result = analyze_human(report, lang="pt")
     assert any("camadas" in p for p in result["problems"])
 
 
@@ -117,7 +117,9 @@ def test_analyze_human_with_explosions() -> None:
     }
 
     result = analyze_human(report)
-    assert any("quase tudo" in p for p in result["problems"])
+    assert any("almost everything" in p for p in result["problems"])
+    result_pt = analyze_human(report, lang="pt")
+    assert any("quase tudo" in p for p in result_pt["problems"])
 
 
 # --- project_explainer ---
