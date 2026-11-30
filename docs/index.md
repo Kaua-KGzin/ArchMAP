@@ -266,6 +266,12 @@ change state only answer loopback requests that send JSON. See
 
 ## What's new
 
+- **1.8.0**: incremental analysis — a repeat run reads and parses only the
+  files that changed and reuses the stored graph analysis when the resolved
+  graph is unchanged (`.archmap/files.json` + `.archmap/cache.json`). On 20,000
+  files: unchanged 1.9 s, one-file body edit 4.3 s, import edit 8.3 s (1.7.0:
+  about 11 s for any edit). `[analysis] cache = false` is honoured everywhere;
+  report cache schema 5. See [Performance](performance.md).
 - **1.7.0**: predictable cost at scale — `analyze --estimate` predicts time,
   peak heap and budget reductions; a progress line with an ETA; a soft
   `--time-budget` / `[analysis.limits]` that announces every reduction; a
