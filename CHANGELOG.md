@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **`archmap context` (and the MCP `get_relevant_context` tool) ranked the
+  file named after the task too low.** On a real 242-file C#/TypeScript
+  project, "change how receipts are printed on the TCP printer" put
+  `TcpPrinterLink.cs` 12th, behind a frontend types file, and the default
+  8,000-token answer left it out; "add a field to the sale return flow" put
+  `SaleReturn.cs` 43rd. Three causes, each fixed and covered by a test:
+  path terms were mixed into the body text, where BM25 saturation and length
+  normalisation drowned them (now a separate bonus); adjacent task words did
+  not match compound identifiers ("sale return" now also searches
+  `salereturn`, matching `SaleReturn` and `sale_return`), and language
+  keywords such as `return` were dropped from the task; and the neighbor share
+  was also added to files that already matched, floating widely imported
+  modules up (now only non-matching neighbors get it). The target file is now
+  first in all five tasks measured on that project (was 12, 1, 43, 4, 3) and
+  in four of six on ArchMAP's own source (the other two are second; was
+  1, 6, 4, 1, 4, 4).
+
 ## [1.8.0] - 2026-11-30
 
 ### Added
