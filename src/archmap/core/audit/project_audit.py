@@ -81,6 +81,27 @@ def _git_tracked(root: Path) -> set[str] | None:
     return {p for p in completed.stdout.decode("utf-8", "replace").split("\x00") if p}
 
 
+def _git_ignored(root: Path) -> tuple[str, ...]:
+    """Paths git ignores (directories end with ``/``); empty outside a git work tree."""
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--others", "--ignored",
+             "--exclude-standard", "--directory", "-z"],
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ()
+    if completed.returncode != 0:
+        return ()
+    return tuple(p for p in completed.stdout.decode("utf-8", "replace").split("\x00") if p)
+
+
+def _is_ignored(rel: str, ignored: tuple[str, ...]) -> bool:
+    return any(rel.startswith(p) if p.endswith("/") else rel == p for p in ignored)
+
+
 # The analyzer skips tests/, examples/ and build output to keep the *graph*
 # clean, but a secret committed there is just as leaked, so the audit only
 # skips dependency trees and caches, and scans build output when git tracks it.
@@ -195,6 +216,10 @@ def audit_project(
     if not root_path.is_dir():
         raise NotADirectoryError(f"not a directory: {root_path}")
     tracked = _git_tracked(root_path)
+    # Files git ignores never ship from the repository: secrets there are still
+    # reported (lowered, as local-only), but code sinks and data flows are not —
+    # they were generated bundles and vendored tooling, noisy and slow to lower.
+    ignored = _git_ignored(root_path) if tracked is not None else ()
     collector = _Collector()
     scanned = 0
     taint_sources: dict[str, str] = {}
@@ -210,7 +235,7 @@ def audit_project(
         text = raw.decode("utf-8", errors="replace")
         rel = path.relative_to(root_path).as_posix()
         _scan_secrets(rel, text, tracked, collector)
-        if include_code:
+        if include_code and not _is_ignored(rel, ignored):
             _scan_code(rel, text, collector)
             if include_taint and _taint_candidate(rel):
                 taint_sources[rel] = text
@@ -228,6 +253,11 @@ def audit_project(
         "Secrets are matched by pattern and never verified against a provider.",
         "Git history is not scanned; a secret removed from HEAD may still be in history.",
     ]
+    if ignored:
+        limitations.append(
+            "Files ignored by .gitignore are scanned for secrets only (reported as local); "
+            "code and data-flow checks cover the files git can commit."
+        )
     if include_code:
         limitations.append(
             "Code checks are pattern-based (no data-flow): a CODE finding marks a sink "
