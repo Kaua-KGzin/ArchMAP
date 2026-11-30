@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **`archmap audit` reported code sinks in files git ignores.** It is git-aware
+  for secrets (a secret in an uncommitted file is reported as local, at lower
+  severity) but ran code and data-flow checks on every file, so a gitignored
+  build bundle got a medium `CODE` finding and an untracked tooling script a
+  high one. Code and data-flow checks now cover only the files git can commit
+  (tracked, or new and not ignored); secrets are still reported everywhere.
+  On a real 308-file repository the audit went from 18.9 s to 8 s and from 13
+  to 11 findings, both removed findings being false positives.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added
