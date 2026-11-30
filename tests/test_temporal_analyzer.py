@@ -192,3 +192,15 @@ def test_run_temporal_no_pairs(
     assert rc == 0
     out = capsys.readouterr().out
     assert "No significant" in out
+
+
+def test_long_paths_keep_their_file_name() -> None:
+    """Truncation keeps the end of a path: 'SaleService.c' was ambiguous (field test)."""
+    from archmap.cli.commands import _fit_path
+
+    long = "Archlab.Backend/Migrations/PdvDbContextModelSnapshot.cs"
+    shown = _fit_path(long, 38)
+    assert len(shown) <= 38
+    assert shown.endswith("PdvDbContextModelSnapshot.cs")
+    assert shown.startswith("…")
+    assert _fit_path("src/a.py", 38) == "src/a.py"
