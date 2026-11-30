@@ -48,7 +48,9 @@ def test_print_project_explanation_full(capsys) -> None:
     reporting.print_project_explanation(report)
     output = capsys.readouterr().out
     assert "[explain] Project summary" in output
-    assert "Style: CLI Tool" in output
+    # The folder heuristic is labelled as such; "Style" is the analyzer's only.
+    assert "Folder layout: CLI Tool" in output
+    assert "Style: CLI Tool" not in output
     assert "This project is a command-line tool." in output
     assert "Technical view:" in output
     assert "The project is split into modules." in output
@@ -285,3 +287,13 @@ def test_signed_helpers() -> None:
     assert reporting.signed(0) == "+0"
     assert reporting.signed_float(1.5) == "+1.50"
     assert reporting.signed_float(-0.5) == "-0.50"
+
+
+def test_print_project_explanation_uses_the_detected_style(capsys) -> None:
+    reporting.print_project_explanation({
+        "architecture": {"detectedStyle": {"name": "modular_monolith", "confidence": 0.74}},
+        "explanation": {"architecture": "General Project", "simple": "x", "technical": "y"},
+    })
+    output = capsys.readouterr().out
+    assert "Style: modular_monolith" in output
+    assert "Folder layout: General Project" in output
