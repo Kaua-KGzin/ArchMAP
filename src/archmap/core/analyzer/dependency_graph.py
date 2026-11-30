@@ -16,6 +16,7 @@ from archmap.core.analyzer.complexity_analyzer import (
     summarize_critical_files,
 )
 from archmap.core.analyzer.cycle_detector import enrich_cycles, find_circular_dependencies
+from archmap.core.analyzer.entity_cycles import mark_cycle_kinds
 from archmap.core.analyzer.findings import build_code_findings, finding_key
 from archmap.core.analyzer.human_analyzer import analyze_human
 from archmap.core.analyzer.impact_analyzer import calculate_all_impacts
@@ -73,6 +74,7 @@ def analyze_graph(
 
     incoming_counts = {node["id"]: int(node.get("incoming", 0)) for node in nodes}
     enriched = enrich_cycles(cycles, adjacency, incoming_counts)
+    entity_cycle_count = mark_cycle_kinds(enriched, adjacency, graph.get("projectRoot"))
 
     import_stats = graph.get("importStats", {})
     _total_i = int(import_stats.get("total", 0))
@@ -88,6 +90,7 @@ def analyze_graph(
         "totalDependencies": len(graph["edges"]),
         "externalDependencies": len([node for node in nodes if node.get("type") == "package"]),
         "circularDependencyCount": len(cycles),
+        "entityCycleCount": entity_cycle_count,
         "resolutionRate": resolution_rate,
         "unresolvedImports": unresolved_imports,
         "unresolvedImportsTotal": len(_unresolved_raw),
@@ -106,6 +109,7 @@ def analyze_graph(
             layer_order=layer_order,
             forbidden_rules=forbidden_rules,
             allowed_rules=allowed_rules,
+            entity_cycle_count=entity_cycle_count,
         )
     metrics["architectureHealthScore"] = architecture["health"]["score"]
     metrics["architectureStyle"] = architecture["detectedStyle"]["name"]

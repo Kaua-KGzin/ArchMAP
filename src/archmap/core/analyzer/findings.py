@@ -66,7 +66,9 @@ def build_code_findings(
     for cycle in cycle_details:
         members = cycle.get("members", [])
         path = cycle.get("path", [])
-        message = f"Circular dependency: {' → '.join(path[:3])}"
+        entity = cycle.get("kind") == "entity"
+        label = "Entity navigation cycle" if entity else "Circular dependency"
+        message = f"{label}: {' → '.join(path[:3])}"
         if len(path) > 3:
             message += f" (… {len(path) - 3} more)"
 
@@ -74,13 +76,19 @@ def build_code_findings(
         break_suggestion = cycle.get("breakSuggestion")
         if break_suggestion:
             evidence.append(f"Suggestion: {break_suggestion.get('reason', '')}")
+        if entity:
+            evidence.append(
+                "Linked only through navigation properties (ORM relations such as "
+                "EF Core's): the usual shape of a data model, worth a look only if "
+                "these entities should not know each other"
+            )
 
         findings.append(
             Finding(
                 id=f"ARCH-{finding_id:03d}",
                 domain="code",
                 category="circular_dependency",
-                severity="high",
+                severity="low" if entity else "high",
                 confidence=1.0,
                 message=message,
                 evidence=evidence,
