@@ -4,6 +4,55 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **`archmap context` (and the MCP `get_relevant_context` tool) ranked the
+  file named after the task too low.** On a real 242-file C#/TypeScript
+  project, "change how receipts are printed on the TCP printer" put
+  `TcpPrinterLink.cs` 12th, behind a frontend types file, and the default
+  8,000-token answer left it out; "add a field to the sale return flow" put
+  `SaleReturn.cs` 43rd. Three causes, each fixed and covered by a test:
+  path terms were mixed into the body text, where BM25 saturation and length
+  normalisation drowned them (now a separate bonus); adjacent task words did
+  not match compound identifiers ("sale return" now also searches
+  `salereturn`, matching `SaleReturn` and `sale_return`), and language
+  keywords such as `return` were dropped from the task; and the neighbor share
+  was also added to files that already matched, floating widely imported
+  modules up (now only non-matching neighbors get it). The target file is now
+  first in all five tasks measured on that project (was 12, 1, 43, 4, 3) and
+  in four of six on ArchMAP's own source (the other two are second; was
+  1, 6, 4, 1, 4, 4).
+- **`archmap audit` reported code sinks in files git ignores.** It is git-aware
+  for secrets (a secret in an uncommitted file is reported as local, at lower
+  severity) but ran code and data-flow checks on every file, so a gitignored
+  build bundle got a medium `CODE` finding and an untracked tooling script a
+  high one. Code and data-flow checks now cover only the files git can commit
+  (tracked, or new and not ignored); secrets are still reported everywhere.
+  On a real 308-file repository the audit went from 18.9 s to 8 s and from 13
+  to 11 findings, both removed findings being false positives.
+- **`archmap improve` (and the map in `archmap explain`) misread .NET solutions.**
+  A project folder such as `Archlab.Backend/` was taken for a file because of
+  the dot, so on a real 242-file solution 199 files fell into a made-up
+  `shared` group, another group was named `archlab`, and 240 files were to be
+  moved, flattened and lowercased out of their projects. Now only the last
+  path segment is a file; a file already in its group keeps its sub-folders
+  and the folder's spelling; a token found in most paths (a solution prefix)
+  no longer votes for a group; and test files stay in their test folder or
+  test project. That solution now gets its five real projects as groups and
+  no moves.
+
+### Changed
+- `improve` no longer flattens sub-folders of a file that is already in the
+  right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
+  `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
+- **`archmap risk` showed "Risk score: 0, Signals: none" for most files**, and
+  the PR report's per-file `riskScoreDelta` was wrong for the same reason. Both
+  looked a file up in `risks.top_risk_files`, which keeps only 15 entries, and
+  read "missing" as "no risk": on a real 242-file project a file in a confirmed
+  cycle scored 0 (it scores 33, `circular_dependency`), and a file entering or
+  leaving the list showed its whole score as the change. A new
+  `file_risk_scores(report)` rebuilds any file's score from the complete lists
+  the report already stores, with the analyzer's own rules (no cache change);
+  on two real projects it matches the top-15 entries exactly.
 ### Changed
 - **The CLI narrative is English by default.** `analyze`, `explain` and `serve`
   printed English output with a Portuguese summary and insights ("Cuidado: A

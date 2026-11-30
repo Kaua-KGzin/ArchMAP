@@ -156,7 +156,9 @@ def test_diff_reports_uses_shared_graph_fixtures_for_file_deltas(
             "incomingDelta": -1,
             "totalConnectionsDelta": -1,
             "complexityDelta": -0.2,
-            "riskScoreDelta": 0,
+            # b.py lost its only dependent: score incoming*2 went 2 -> 0. It was 0
+            # while the delta only knew the files in `top_risk_files`.
+            "riskScoreDelta": -2,
             "addedDependencies": [],
             "removedDependencies": [],
         },
