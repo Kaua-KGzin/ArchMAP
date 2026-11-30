@@ -75,6 +75,7 @@ from archmap.core.netscan import run_netscan as _scan_network
 from archmap.core.perf.budget import BudgetSource
 from archmap.core.perf.progress import Progress
 from archmap.exporters.pr_report import render_pr_report
+from archmap.i18n import current_lang
 from archmap.utils.file_utils import normalize_file_id
 
 
@@ -220,9 +221,9 @@ def run_analyze(args: argparse.Namespace) -> int:
         if show_unresolved:
             print_unresolved_imports(report, limit=int(show_unresolved))
         if args.include_insights:
-            print_human_insights(report)
+            print_human_insights(report, current_lang(getattr(args, "lang", None)))
         if args.include_explanation:
-            print_project_explanation(report)
+            print_project_explanation(report, current_lang(getattr(args, "lang", None)))
         if getattr(args, "impact", None):
             print_impact_analysis(report, args.impact)
         print_top_complexity(report, top_count)
@@ -266,8 +267,8 @@ def run_serve(args: argparse.Namespace) -> int:
         )
 
     print_summary(state.report)
-    print_human_insights(state.report)
-    print_project_explanation(state.report)
+    print_human_insights(state.report, current_lang(getattr(args, "lang", None)))
+    print_project_explanation(state.report, current_lang(getattr(args, "lang", None)))
     print_top_complexity(state.report, DEFAULT_TOP_ITEMS)
     print_top_risks(state.report, DEFAULT_TOP_ITEMS)
     if export_result is not None:
@@ -352,8 +353,8 @@ def run_explain(args: argparse.Namespace) -> int:
         return 0
 
     print_summary(report)
-    print_human_insights(report)
-    print_project_explanation(report)
+    print_human_insights(report, current_lang(getattr(args, "lang", None)))
+    print_project_explanation(report, current_lang(getattr(args, "lang", None)))
     print_simple_map(suggestions.get("simpleMap", {}))
     return 0
 

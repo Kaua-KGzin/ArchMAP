@@ -15,6 +15,7 @@ archmap explain [path] [options]
 | `--json` | off | Print JSON instead of terminal output |
 | `--max-groups` | `8` | Maximum number of groups in the simple architecture map |
 | `--parallel` | on | Enable parallel file parsing |
+| `--lang en\|pt` | `en` (or `ARCHMAP_LANG`) | Language of the summary and insights; the JSON report always stores English |
 
 ## Example
 
