@@ -49,7 +49,7 @@ and tablets.
 
 | View | What it shows |
 |---|---|
-| **Graph** | The dependency graph (Cytoscape). Filter by folder, show only cycles, color by complexity (heatmap). Click a node for its imports, dependents, and blast radius; *Trace from here* jumps to the Trace view. |
+| **Graph** | The dependency graph (Cytoscape). Filter by folder, show only cycles, color by complexity (heatmap). Click a node for its imports, dependents, and blast radius; *Trace from here* jumps to the Trace view. Above 150 files it opens **grouped by folder**: one box per folder (file count in the label, red when a file in it is in a cycle), edges summed per folder pair with the count on the line. Click a folder to open it: a folder still over 150 files opens as its own sub-folders (plus a group for the files directly in it), so a 2,327-file folder goes one level down instead of back to a hairball; the *Group by folder* / *Show all files* / *Back to folders* button switches views, and anything that points at a file (a finding, a trace) opens the file view. |
 | **Insights** | Health metrics plus the **Analysis confidence** card: files discovered vs. parsed, parse failures with their errors, files skipped for encoding/size, and import resolution per language. The Summary panel shows the same confidence as a KPI, highlighted when it isn't high. |
 | **Rules & Layers** | Layer hierarchy from `.archmap.toml`, layer violations, and custom rule violations. |
 | **Trace** | BFS reachability from an entrypoint, depth-colored on the graph, with coverage and unreachable files. |

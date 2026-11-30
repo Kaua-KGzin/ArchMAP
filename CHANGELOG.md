@@ -52,6 +52,14 @@ All notable changes to this project are documented in this file.
   no moves.
 
 ### Changed
+- **The web UI opens big graphs grouped by folder.** A 242-file solution's
+  file graph (389 nodes, 1,222 edges) was an unreadable hairball. Above 150
+  files the Graph view now starts with one node per folder, cut at the
+  shallowest depth that gives at least 8 folders (the first segment alone was
+  just the solution's top-level projects), with edges summed per
+  folder pair. Clicking a folder opens its files, or its sub-folders while it
+  still has over 150 files (a 4,410-file project with a vendored C library
+  opens in 0.5 s); a toolbar button switches between folders and all files.
 - `improve` no longer flattens sub-folders of a file that is already in the
   right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
   `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
