@@ -232,6 +232,7 @@ def parse_project(
     project_root = Path(project_path).resolve()
     if config is None and virtual_files is None:
         from archmap.config import load_project_config
+
         config = load_project_config(project_root)
     if virtual_files is not None:
         index = None
@@ -304,9 +305,7 @@ def parse_project(
                 # Each entry is resolved once; the per-entry results both
                 # build the dependency list and flag unresolved imports.
                 per_entry = [
-                    parser.resolve(
-                        [entry], file_id, file_ids, get_file_content=get_file_content
-                    )
+                    parser.resolve([entry], file_id, file_ids, get_file_content=get_file_content)
                     for entry in import_entries
                 ]
                 dependencies = merge(per_entry)
@@ -477,7 +476,9 @@ def _parse_test_files(
             else:
                 entries = _cached_parse(parser, language, test_id, lookups[test_id], index, parsed)
             deps = parser.resolve(
-                entries, test_id, known_ids,
+                entries,
+                test_id,
+                known_ids,
                 get_file_content=get_file_content,
                 python_search_roots=python_roots,
             )
@@ -891,6 +892,7 @@ def _tsconfig_aliases_for(
         _TSCONFIG_INDEXES[get_file_content] = index
     return index.for_file(file_id)
 
+
 def _resolve_alias_specifier(
     specifier: str, aliases: TsconfigAliases, file_ids: set[str]
 ) -> Dependency | None:
@@ -911,7 +913,7 @@ def _resolve_alias_specifier(
             if alias.endswith("*") and target.endswith("*"):
                 prefix = alias[:-1]
                 if specifier.startswith(prefix):
-                    tail = specifier[len(prefix):]
+                    tail = specifier[len(prefix) :]
                     mapped = target[:-1] + tail
                     candidate = posixpath.join(paths_base, mapped) if paths_base else mapped
                     dep = _try(candidate)
@@ -952,7 +954,7 @@ def _resolve_js_ts_dependency(
             return _make_file_dependency(match)
         out_dir = aliases.get("out_dir") if aliases else None
         if aliases and out_dir and (base_candidate + "/").startswith(out_dir + "/"):
-            tail = base_candidate[len(out_dir):].lstrip("/")
+            tail = base_candidate[len(out_dir) :].lstrip("/")
             source = posixpath.join(aliases.get("root_dir", ""), tail)
             match = _find_matching_file(source, JS_TS_RESOLUTION_EXTENSIONS, file_ids)
             if match:
@@ -1160,14 +1162,48 @@ _TS_EMITTED_SOURCES = {
     ".cjs": (".cts",),
 }
 # Non-code files bundlers let source import (`import "./globals.css"`).
-ASSET_EXTENSIONS = frozenset({
-    ".css", ".scss", ".sass", ".less", ".styl", ".pcss",
-    ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".bmp",
-    ".woff", ".woff2", ".ttf", ".otf", ".eot",
-    ".mp3", ".mp4", ".webm", ".wav", ".ogg",
-    ".html", ".md", ".mdx", ".txt", ".yaml", ".yml", ".toml", ".graphql", ".gql",
-    ".wasm", ".glsl", ".vert", ".frag",
-})
+ASSET_EXTENSIONS = frozenset(
+    {
+        ".css",
+        ".scss",
+        ".sass",
+        ".less",
+        ".styl",
+        ".pcss",
+        ".svg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".avif",
+        ".ico",
+        ".bmp",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".otf",
+        ".eot",
+        ".mp3",
+        ".mp4",
+        ".webm",
+        ".wav",
+        ".ogg",
+        ".html",
+        ".md",
+        ".mdx",
+        ".txt",
+        ".yaml",
+        ".yml",
+        ".toml",
+        ".graphql",
+        ".gql",
+        ".wasm",
+        ".glsl",
+        ".vert",
+        ".frag",
+    }
+)
 
 
 def _find_matching_file(

@@ -43,7 +43,10 @@ def export_outputs(
     sarif_output: str | None = None,
 ) -> dict:
     result: dict[str, str | None] = {
-        "jsonPath": None, "mermaidPath": None, "cytoscapePath": None, "sarifPath": None
+        "jsonPath": None,
+        "mermaidPath": None,
+        "cytoscapePath": None,
+        "sarifPath": None,
     }
 
     if output_format in {"json", "both"}:
@@ -68,14 +71,26 @@ def export_outputs(
 
 _HEADINGS: dict[str, dict[str, str]] = {
     "en": {
-        "reading": "Architectural reading", "summary": "Summary", "none": "No summary available.",
-        "problems": "Problems", "steps": "Next steps", "project": "Project summary",
-        "style": "Style", "layout": "Folder layout", "technical": "Technical view",
+        "reading": "Architectural reading",
+        "summary": "Summary",
+        "none": "No summary available.",
+        "problems": "Problems",
+        "steps": "Next steps",
+        "project": "Project summary",
+        "style": "Style",
+        "layout": "Folder layout",
+        "technical": "Technical view",
     },
     "pt": {
-        "reading": "Leitura arquitetural", "summary": "Resumo", "none": "Sem resumo disponível.",
-        "problems": "Problemas", "steps": "Próximos passos", "project": "Resumo do projeto",
-        "style": "Estilo", "layout": "Organização das pastas", "technical": "Visão técnica",
+        "reading": "Leitura arquitetural",
+        "summary": "Resumo",
+        "none": "Sem resumo disponível.",
+        "problems": "Problemas",
+        "steps": "Próximos passos",
+        "project": "Resumo do projeto",
+        "style": "Estilo",
+        "layout": "Organização das pastas",
+        "technical": "Visão técnica",
     },
 }
 
@@ -170,7 +185,7 @@ def print_impact_analysis(report: dict[str, Any], target_path: str, max_impacted
         print("  - No downstream files were detected.")
         return
 
-    for file_path in impacted_files[:max(0, max_impacted)]:
+    for file_path in impacted_files[: max(0, max_impacted)]:
         print(f"  - {file_path}")
     if count > max_impacted:
         print(f"  - ... and {count - max_impacted} more files")
@@ -190,7 +205,7 @@ def print_risk_report(risk_payload: dict, max_impacted: int = 15) -> None:
     print(f"Incoming dependencies: {incoming}")
     print(f"Outgoing dependencies: {outgoing}")
     print(f"Blast radius: {impact.get('impactCount', 0)} file(s)")
-    for file_path in impact.get("impactedFiles", [])[:max(0, max_impacted)]:
+    for file_path in impact.get("impactedFiles", [])[: max(0, max_impacted)]:
         print(f"  - {file_path}")
 
 
@@ -256,11 +271,14 @@ def _build_summary_rows(report: dict[str, Any]) -> list[tuple[str, str]]:
     rows.append(("Import resolution", f"{rate_pct}%{res_suffix}"))
     quality = metrics.get("analysisQuality")
     if quality:
-        rows.append((
-            "Analysis confidence",
-            f"{round(float(quality.get('confidence', 1.0)) * 100)}% "
-            f"({quality.get('filesParsed', 0)}/{quality.get('filesDiscovered', 0)} files parsed)",
-        ))
+        rows.append(
+            (
+                "Analysis confidence",
+                f"{round(float(quality.get('confidence', 1.0)) * 100)}% "
+                f"({quality.get('filesParsed', 0)}/{quality.get('filesDiscovered', 0)} "
+                "files parsed)",
+            )
+        )
 
     architecture = report.get("architecture", {})
     health = architecture.get("health", {})
@@ -269,10 +287,12 @@ def _build_summary_rows(report: dict[str, Any]) -> list[tuple[str, str]]:
     active_rules = architecture.get("activeRules", {})
 
     if health:
-        rows.append((
-            "Architecture health",
-            f"{health.get('score', 0)}/100 ({health.get('grade', '?')})",
-        ))
+        rows.append(
+            (
+                "Architecture health",
+                f"{health.get('score', 0)}/100 ({health.get('grade', '?')})",
+            )
+        )
     if style:
         confidence = round(float(style.get("confidence", 0.0)) * 100)
         rows.append(("Detected style", f"{style.get('name', 'unknown')} ({confidence}%)"))
@@ -320,8 +340,10 @@ def _print_summary_text(report: dict[str, Any]) -> None:
             print(f"[warn] {warning}")
     vendored = int(metrics.get("vendoredFiles", 0) or 0)
     if vendored:
-        print(f"[info] {vendored} vendored third-party file(s) kept in the graph, "
-              "excluded from risk ranking")
+        print(
+            f"[info] {vendored} vendored third-party file(s) kept in the graph, "
+            "excluded from risk ranking"
+        )
 
     architecture = report.get("architecture", {})
     health = architecture.get("health", {})
@@ -329,10 +351,7 @@ def _print_summary_text(report: dict[str, Any]) -> None:
     rule_violations = architecture.get("ruleViolations", [])
     active_rules = architecture.get("activeRules", {})
     if health:
-        print(
-            f"[ok] Architecture health {health.get('score', 0)}/100 "
-            f"({health.get('grade', '?')})"
-        )
+        print(f"[ok] Architecture health {health.get('score', 0)}/100 ({health.get('grade', '?')})")
     if style:
         confidence = round(float(style.get("confidence", 0.0)) * 100)
         print(f"[ok] Detected style: {style.get('name', 'unknown')} ({confidence}% confidence)")
@@ -408,7 +427,7 @@ def print_unresolved_imports(report: dict[str, Any], limit: int = 20) -> None:
     if not unresolved:
         return
 
-    shown = unresolved[:max(0, limit)]
+    shown = unresolved[: max(0, limit)]
     print(f"\n[unresolved] {total} import(s) could not be resolved:")
     for item in shown:
         print(f"  {item['file']}  →  {item['import']}")
@@ -529,13 +548,9 @@ def _evaluate_budget_violations(report: dict[str, Any], args: argparse.Namespace
         outgoing = int(node.get("outgoing", 0))
         incoming = int(node.get("incoming", 0))
         if max_out is not None and outgoing > int(max_out):
-            violators.append(
-                f"  {node['id']}: {outgoing} outgoing (limit {max_out})"
-            )
+            violators.append(f"  {node['id']}: {outgoing} outgoing (limit {max_out})")
         elif max_in is not None and incoming > int(max_in):
-            violators.append(
-                f"  {node['id']}: {incoming} incoming (limit {max_in})"
-            )
+            violators.append(f"  {node['id']}: {incoming} incoming (limit {max_in})")
 
     if violators:
         failures.append(
@@ -637,15 +652,9 @@ def print_history_output(history: dict, as_json: bool = False) -> None:
             f"Dependencies {first['dependencies']} -> {last['dependencies']} "
             f"({signed(int(trend.get('dependencyDelta', 0)))})"
         )
-        print(
-            "Instability "
-            f"{signed_float(float(trend.get('instabilityDeltaPercent', 0.0)))}%"
-        )
+        print(f"Instability {signed_float(float(trend.get('instabilityDeltaPercent', 0.0)))}%")
         if trend.get("styleChanged"):
-            print(
-                "Style "
-                f"{trend.get('fromStyle', 'unknown')} -> {trend.get('toStyle', 'unknown')}"
-            )
+            print(f"Style {trend.get('fromStyle', 'unknown')} -> {trend.get('toStyle', 'unknown')}")
 
     if cycles:
         print("Current cycle origins:")
@@ -671,11 +680,7 @@ def print_history_output(history: dict, as_json: bool = False) -> None:
         for hotspot in hotspots[:5]:
             touched = hotspot.get("lastTouched", {}) or {}
             signals = ", ".join(hotspot.get("signals", [])) or "none"
-            print(
-                "  - "
-                f"{hotspot.get('file')}: score {hotspot.get('riskScore', 0)} "
-                f"({signals})"
-            )
+            print(f"  - {hotspot.get('file')}: score {hotspot.get('riskScore', 0)} ({signals})")
             if touched:
                 print(
                     "    "

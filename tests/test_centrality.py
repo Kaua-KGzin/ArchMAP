@@ -92,7 +92,9 @@ def test_large_graphs_are_sampled_deterministically():
     exact, _ = betweenness_centrality(nodes, edges)
 
     assert {k: meta[k] for k in ("method", "samples", "nodes")} == {
-        "method": "sampled", "samples": 30, "nodes": 60,
+        "method": "sampled",
+        "samples": 30,
+        "nodes": 60,
     }
     assert first == second
     # A chain's betweenness is a flat parabola, so a sample puts the peak

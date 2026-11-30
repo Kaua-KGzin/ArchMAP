@@ -183,9 +183,7 @@ def test_maybe_wrap_tls_wraps_tls_port(monkeypatch) -> None:
             assert server_hostname == "10.0.0.1"
             return _FakeWrapped()
 
-    monkeypatch.setattr(
-        netscan_portscan.ssl, "_create_unverified_context", lambda: _FakeContext()
-    )
+    monkeypatch.setattr(netscan_portscan.ssl, "_create_unverified_context", lambda: _FakeContext())
 
     result = netscan_portscan._maybe_wrap_tls(sentinel, "10.0.0.1", 443, 1.0)
     assert isinstance(result, _FakeWrapped)

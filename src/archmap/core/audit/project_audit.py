@@ -41,8 +41,22 @@ _INSTRUCTION_FILES = (
 )
 _LOOPBACK = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 _INTERPRETERS = {
-    "python", "python3", "node", "bash", "sh", "zsh", "pwsh", "powershell",
-    "perl", "ruby", "deno", "bun", "npx", "uvx", "eval", "env",
+    "python",
+    "python3",
+    "node",
+    "bash",
+    "sh",
+    "zsh",
+    "pwsh",
+    "powershell",
+    "perl",
+    "ruby",
+    "deno",
+    "bun",
+    "npx",
+    "uvx",
+    "eval",
+    "env",
 }
 _PIPE_TO_SHELL = re.compile(
     r"(?:curl|wget|iwr|Invoke-WebRequest)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b"
@@ -55,9 +69,7 @@ _SECRET_ENV_KEY = re.compile(r"(?i)(?:token|secret|password|passwd|api[_-]?key|a
 _ENV_REFERENCE = re.compile(r"^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$|^\$\{[^}]+\}$")
 # Bidi overrides, zero-width characters, and Unicode tag characters: invisible
 # in editors and diffs but read by models ("Rules File Backdoor").
-_HIDDEN_CHARS = re.compile(
-    "[​-‏‪-‮⁠-⁤⁦-⁩﻿\U000e0000-\U000e007f]"
-)
+_HIDDEN_CHARS = re.compile("[​-‏‪-‮⁠-⁤⁦-⁩﻿\U000e0000-\U000e007f]")
 
 
 def _lower_severity(severity: str) -> str:
@@ -85,8 +97,17 @@ def _git_ignored(root: Path) -> tuple[str, ...]:
     """Paths git ignores (directories end with ``/``); empty outside a git work tree."""
     try:
         completed = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "--others", "--ignored",
-             "--exclude-standard", "--directory", "-z"],
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-files",
+                "--others",
+                "--ignored",
+                "--exclude-standard",
+                "--directory",
+                "-z",
+            ],
             capture_output=True,
             timeout=60,
             check=False,
@@ -106,18 +127,35 @@ def _is_ignored(rel: str, ignored: tuple[str, ...]) -> bool:
 # clean, but a secret committed there is just as leaked, so the audit only
 # skips dependency trees and caches, and scans build output when git tracks it.
 _AUDIT_SKIP_DIRS = {
-    ".git", "node_modules", "__pycache__", ".pytest_cache", ".codeatlas", "bower_components",
+    ".git",
+    "node_modules",
+    "__pycache__",
+    ".pytest_cache",
+    ".codeatlas",
+    "bower_components",
 } | _EXTRA_SKIP_DIRS
 # Framework output directories: regenerated on every build/dev run and full of
 # bundled third-party server code. Untracked, they produced high TAINT findings
 # inside Next.js' own chunks (`.next/dev`) instead of in the project's code.
 _FRAMEWORK_BUILD_DIRS = {
-    ".next", ".nuxt", ".svelte-kit", ".vercel", ".turbo", ".output", ".angular",
-    ".parcel-cache", ".docusaurus", ".expo", ".gradle", "obj",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".vercel",
+    ".turbo",
+    ".output",
+    ".angular",
+    ".parcel-cache",
+    ".docusaurus",
+    ".expo",
+    ".gradle",
+    "obj",
 }
 _BUILD_DIRS = (
-    {d.casefold() for d in DEFAULT_IGNORE_DIRS} | _FRAMEWORK_BUILD_DIRS
-) - {d.casefold() for d in _AUDIT_SKIP_DIRS} - {"tests", "examples"}
+    ({d.casefold() for d in DEFAULT_IGNORE_DIRS} | _FRAMEWORK_BUILD_DIRS)
+    - {d.casefold() for d in _AUDIT_SKIP_DIRS}
+    - {"tests", "examples"}
+)
 
 
 def _iter_text_files(root: Path, tracked: set[str] | None = None) -> Iterator[Path]:
@@ -126,7 +164,9 @@ def _iter_text_files(root: Path, tracked: set[str] | None = None) -> Iterator[Pa
         {p.rsplit("/", 1)[0] for p in tracked if "/" in p} if tracked is not None else set()
     )
     tracked_prefixes = {
-        "/".join(parts[:i]) for d in tracked_dirs for parts in [d.split("/")]
+        "/".join(parts[:i])
+        for d in tracked_dirs
+        for parts in [d.split("/")]
         for i in range(1, len(parts) + 1)
     }
     count = 0
@@ -341,8 +381,13 @@ def _scan_secrets(rel: str, text: str, tracked: set[str] | None, out: _Collector
             severity=severity,
             confidence=confidence,
             message=f"{match['name']} in {rel}:{match['line']}",
-            evidence=[f"File: {rel}:{match['line']}", f"Value (redacted): {match['redacted']}",
-                      f"Rule: {match['rule']}", *evidence_context, f"Status: {status}"],
+            evidence=[
+                f"File: {rel}:{match['line']}",
+                f"Value (redacted): {match['redacted']}",
+                f"Rule: {match['rule']}",
+                *evidence_context,
+                f"Status: {status}",
+            ],
             file=rel,
         )
 
@@ -387,7 +432,7 @@ def _scan_code(rel: str, text: str, out: _Collector) -> None:
 def _taint_candidate(rel: str) -> bool:
     from archmap.core.audit.taint import SUPPORTED_EXTENSIONS
 
-    suffix = rel[rel.rfind("."):].lower() if "." in rel else ""
+    suffix = rel[rel.rfind(".") :].lower() if "." in rel else ""
     if suffix not in SUPPORTED_EXTENSIONS or suffix in (".d.ts",) or rel.endswith(".min.js"):
         return False
     context = secret_context(rel)
@@ -447,7 +492,8 @@ def _scan_taint(root: Path, sources: dict[str, str], out: _Collector) -> None:
         covered.setdefault(hit.file, set()).add(hit.line)
     # A pattern finding fully explained by a data-flow finding adds nothing.
     out.code = [
-        f for f in out.code
+        f
+        for f in out.code
         if not (f.get("file") in covered and _code_lines(f) <= covered[str(f.get("file"))])
     ]
 
@@ -493,12 +539,14 @@ def _audit_mcp_server(rel: str, name: str, server: dict[str, Any], out: _Collect
         parsed = urlparse(url)
         if parsed.scheme in ("http", "ws") and parsed.hostname not in _LOOPBACK:
             out.add_agent(
-                category="mcp_insecure_transport", severity="medium", confidence=0.95,
+                category="mcp_insecure_transport",
+                severity="medium",
+                confidence=0.95,
                 message=(
-                    f"MCP server '{name}' uses unencrypted {parsed.scheme}:// "
-                    f"to {parsed.hostname}"
+                    f"MCP server '{name}' uses unencrypted {parsed.scheme}:// to {parsed.hostname}"
                 ),
-                evidence=[f"Config: {where}", f"URL: {url}"], file=rel,
+                evidence=[f"Config: {where}", f"URL: {url}"],
+                file=rel,
             )
     command = str(server.get("command", ""))
     args = [str(a) for a in server.get("args", []) if isinstance(a, (str, int, float))]
@@ -507,10 +555,15 @@ def _audit_mcp_server(rel: str, name: str, server: dict[str, Any], out: _Collect
         bare = package.split("/", 1)[1] if package.startswith("@") and "/" in package else package
         if package and ("@" not in bare or package.endswith("@latest")):
             out.add_agent(
-                category="mcp_unpinned_package", severity="low", confidence=0.85,
+                category="mcp_unpinned_package",
+                severity="low",
+                confidence=0.85,
                 message=f"MCP server '{name}' runs unpinned package '{package}' on every start",
-                evidence=[f"Config: {where}", f"Command: {command} {' '.join(args)}",
-                          "Pin an exact version so a compromised release isn't auto-executed"],
+                evidence=[
+                    f"Config: {where}",
+                    f"Command: {command} {' '.join(args)}",
+                    "Pin an exact version so a compromised release isn't auto-executed",
+                ],
                 file=rel,
             )
     for section in ("env", "headers"):
@@ -526,10 +579,14 @@ def _audit_mcp_server(rel: str, name: str, server: dict[str, Any], out: _Collect
             )
             if literal_secret:
                 out.add_agent(
-                    category="mcp_plaintext_secret", severity="high", confidence=0.85,
+                    category="mcp_plaintext_secret",
+                    severity="high",
+                    confidence=0.85,
                     message=f"MCP server '{name}' has a plaintext credential in {section}.{key}",
-                    evidence=[f"Config: {where}", "Use an environment-variable reference "
-                              "(${VAR}) instead of a literal value"],
+                    evidence=[
+                        f"Config: {where}",
+                        "Use an environment-variable reference (${VAR}) instead of a literal value",
+                    ],
                     file=rel,
                 )
 
@@ -543,24 +600,33 @@ def _audit_claude_settings(root: Path, out: _Collector) -> None:
         if isinstance(permissions, dict):
             if permissions.get("defaultMode") == "bypassPermissions":
                 out.add_agent(
-                    category="permissions_bypassed", severity="high", confidence=0.95,
+                    category="permissions_bypassed",
+                    severity="high",
+                    confidence=0.95,
                     message=f"{rel} sets defaultMode=bypassPermissions (no approval for any tool)",
-                    evidence=[f"Config: {rel} → permissions.defaultMode"], file=rel,
+                    evidence=[f"Config: {rel} → permissions.defaultMode"],
+                    file=rel,
                 )
             for rule in permissions.get("allow", []) or []:
                 severity = _permission_risk(str(rule))
                 if severity:
                     out.add_agent(
-                        category="broad_permission", severity=severity, confidence=0.9,
+                        category="broad_permission",
+                        severity=severity,
+                        confidence=0.9,
                         message=f"{rel} pre-approves '{_short(str(rule))}' "
-                                "(arbitrary command execution without a prompt)",
-                        evidence=[f"Config: {rel} → permissions.allow"], file=rel,
+                        "(arbitrary command execution without a prompt)",
+                        evidence=[f"Config: {rel} → permissions.allow"],
+                        file=rel,
                     )
         if settings.get("enableAllProjectMcpServers") is True:
             out.add_agent(
-                category="auto_enabled_mcp", severity="medium", confidence=0.9,
+                category="auto_enabled_mcp",
+                severity="medium",
+                confidence=0.9,
                 message=f"{rel} auto-enables every MCP server a repository declares",
-                evidence=[f"Config: {rel} → enableAllProjectMcpServers"], file=rel,
+                evidence=[f"Config: {rel} → enableAllProjectMcpServers"],
+                file=rel,
             )
         _audit_hooks(rel, settings.get("hooks"), out)
 
@@ -597,14 +663,18 @@ def _audit_hooks(rel: str, hooks: Any, out: _Collector) -> None:
     for event, command in _iter_hook_commands(hooks):
         if _PIPE_TO_SHELL.search(command):
             out.add_agent(
-                category="risky_hook", severity="high", confidence=0.9,
+                category="risky_hook",
+                severity="high",
+                confidence=0.9,
                 message=f"{event} hook in {rel} pipes downloaded content into a shell",
                 evidence=[f"Config: {rel} → hooks.{event}", f"Command: {_short(command)}"],
                 file=rel,
             )
         elif _NETWORK_COMMAND.search(command):
             out.add_agent(
-                category="network_hook", severity="medium", confidence=0.7,
+                category="network_hook",
+                severity="medium",
+                confidence=0.7,
                 message=f"{event} hook in {rel} makes network calls on every trigger",
                 evidence=[f"Config: {rel} → hooks.{event}", f"Command: {_short(command)}"],
                 file=rel,
@@ -636,9 +706,11 @@ def _audit_instruction_files(root: Path, out: _Collector) -> None:
         if hidden:
             names = sorted({unicodedata.name(ch, f"U+{ord(ch):04X}") for ch in hidden})[:5]
             out.add_agent(
-                category="hidden_unicode_instructions", severity="high", confidence=0.85,
+                category="hidden_unicode_instructions",
+                severity="high",
+                confidence=0.85,
                 message=f"{rel} contains {len(hidden)} invisible Unicode character(s) "
-                        "an agent will read but a reviewer won't see",
+                "an agent will read but a reviewer won't see",
                 evidence=[f"File: {rel}", f"Characters: {', '.join(names)}"],
                 file=rel,
             )

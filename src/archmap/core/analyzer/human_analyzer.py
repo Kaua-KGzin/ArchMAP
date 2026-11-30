@@ -115,6 +115,6 @@ def analyze_human(report: dict, lang: str = "en") -> dict:
         "status": status,
         "message": text.get(status, text["done"]),
         "problems": problems[:3],  # Top 3 problems
-        "actions": actions[:3],    # Top 3 actions
-        "score": score
+        "actions": actions[:3],  # Top 3 actions
+        "score": score,
     }

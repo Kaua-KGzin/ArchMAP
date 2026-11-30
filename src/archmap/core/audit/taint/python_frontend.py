@@ -8,46 +8,121 @@ import warnings
 from archmap.core.audit.taint.model import LOCAL_PREFIX, Call, Expr, Function, Stmt
 
 _REQUEST_ATTRS = {
-    "args", "form", "values", "json", "data", "files", "cookies", "headers", "query_params",
-    "path_params", "GET", "POST", "body", "COOKIES", "META", "FILES", "query_string", "url",
+    "args",
+    "form",
+    "values",
+    "json",
+    "data",
+    "files",
+    "cookies",
+    "headers",
+    "query_params",
+    "path_params",
+    "GET",
+    "POST",
+    "body",
+    "COOKIES",
+    "META",
+    "FILES",
+    "query_string",
+    "url",
 }
 _REQUEST_CALLS = {"get_json", "get_data", "body", "form", "json"}
 _ROUTE_DECORATORS = {
-    "route", "get", "post", "put", "delete", "patch", "api_route", "websocket", "head", "options",
+    "route",
+    "get",
+    "post",
+    "put",
+    "delete",
+    "patch",
+    "api_route",
+    "websocket",
+    "head",
+    "options",
 }
 _INJECTED_PARAMS = {"self", "cls", "request", "db", "session", "background_tasks", "response"}
 _INJECTED_TYPES = {
-    "Request", "Response", "Session", "AsyncSession", "BackgroundTasks", "WebSocket",
-    "HTTPConnection", "SecurityScopes",
+    "Request",
+    "Response",
+    "Session",
+    "AsyncSession",
+    "BackgroundTasks",
+    "WebSocket",
+    "HTTPConnection",
+    "SecurityScopes",
 }
 
 _SANITIZERS = {
-    "int", "float", "bool", "len", "abs", "round", "ord", "chr", "id", "hash", "isinstance",
-    "quote", "quote_plus", "shlex.quote", "html.escape", "escape", "markupsafe.escape",
-    "secure_filename", "os.path.basename", "basename", "bleach.clean", "re.escape",
-    "uuid.UUID", "UUID", "urlencode",
+    "int",
+    "float",
+    "bool",
+    "len",
+    "abs",
+    "round",
+    "ord",
+    "chr",
+    "id",
+    "hash",
+    "isinstance",
+    "quote",
+    "quote_plus",
+    "shlex.quote",
+    "html.escape",
+    "escape",
+    "markupsafe.escape",
+    "secure_filename",
+    "os.path.basename",
+    "basename",
+    "bleach.clean",
+    "re.escape",
+    "uuid.UUID",
+    "UUID",
+    "urlencode",
 }
 
 # callee (dotted or bare) -> (sink kind, argument index)
 _SINKS: dict[str, tuple[str, int]] = {
-    "execute": ("sql", 0), "executemany": ("sql", 0), "executescript": ("sql", 0),
-    "raw": ("sql", 0), "sqlalchemy.text": ("sql", 0), "text": ("sql", 0),
-    "os.system": ("command", 0), "os.popen": ("command", 0),
-    "subprocess.getoutput": ("command", 0), "subprocess.getstatusoutput": ("command", 0),
-    "eval": ("code", 0), "exec": ("code", 0), "compile": ("code", 0),
-    "render_template_string": ("template", 0), "jinja2.Template": ("template", 0),
+    "execute": ("sql", 0),
+    "executemany": ("sql", 0),
+    "executescript": ("sql", 0),
+    "raw": ("sql", 0),
+    "sqlalchemy.text": ("sql", 0),
+    "text": ("sql", 0),
+    "os.system": ("command", 0),
+    "os.popen": ("command", 0),
+    "subprocess.getoutput": ("command", 0),
+    "subprocess.getstatusoutput": ("command", 0),
+    "eval": ("code", 0),
+    "exec": ("code", 0),
+    "compile": ("code", 0),
+    "render_template_string": ("template", 0),
+    "jinja2.Template": ("template", 0),
     "from_string": ("template", 0),
-    "pickle.loads": ("deserialization", 0), "pickle.load": ("deserialization", 0),
-    "marshal.loads": ("deserialization", 0), "dill.loads": ("deserialization", 0),
-    "jsonpickle.decode": ("deserialization", 0), "yaml.unsafe_load": ("deserialization", 0),
-    "open": ("path", 0), "send_file": ("path", 0), "os.remove": ("path", 0),
-    "os.unlink": ("path", 0), "shutil.rmtree": ("path", 0), "FileResponse": ("path", 0),
-    "urlopen": ("ssrf", 0), "urllib.request.urlopen": ("ssrf", 0),
-    "redirect": ("redirect", 0), "RedirectResponse": ("redirect", 0),
+    "pickle.loads": ("deserialization", 0),
+    "pickle.load": ("deserialization", 0),
+    "marshal.loads": ("deserialization", 0),
+    "dill.loads": ("deserialization", 0),
+    "jsonpickle.decode": ("deserialization", 0),
+    "yaml.unsafe_load": ("deserialization", 0),
+    "open": ("path", 0),
+    "send_file": ("path", 0),
+    "os.remove": ("path", 0),
+    "os.unlink": ("path", 0),
+    "shutil.rmtree": ("path", 0),
+    "FileResponse": ("path", 0),
+    "urlopen": ("ssrf", 0),
+    "urllib.request.urlopen": ("ssrf", 0),
+    "redirect": ("redirect", 0),
+    "RedirectResponse": ("redirect", 0),
     "HttpResponseRedirect": ("redirect", 0),
-    "Markup": ("xss", 0), "mark_safe": ("xss", 0), "HTMLResponse": ("xss", 0),
-    "re.compile": ("regex", 0), "re.match": ("regex", 0), "re.search": ("regex", 0),
-    "re.fullmatch": ("regex", 0), "re.findall": ("regex", 0),
+    "Markup": ("xss", 0),
+    "mark_safe": ("xss", 0),
+    "HTMLResponse": ("xss", 0),
+    "re.compile": ("regex", 0),
+    "re.match": ("regex", 0),
+    "re.search": ("regex", 0),
+    "re.fullmatch": ("regex", 0),
+    "re.findall": ("regex", 0),
 }
 _METHOD_SINKS = {"execute", "executemany", "executescript", "raw", "from_string"}
 _HTTP_CLIENTS = {"requests", "httpx"}
@@ -120,8 +195,12 @@ class _Lowerer:
             self._merge_into(result, [self.expr(p, out) for p in parts])
         else:
             self._merge_into(
-                result, [self.expr(child, out) for child in ast.iter_child_nodes(node)
-                         if isinstance(child, ast.expr)]
+                result,
+                [
+                    self.expr(child, out)
+                    for child in ast.iter_child_nodes(node)
+                    if isinstance(child, ast.expr)
+                ],
             )
         return result
 
@@ -140,9 +219,7 @@ class _Lowerer:
         last = dotted.rsplit(".", 1)[-1] if dotted else ""
         args = [self.expr(a, out) for a in node.args]
         keywords = {k.arg: k.value for k in node.keywords if k.arg}
-        receiver = (
-            self.expr(node.func.value, out) if isinstance(node.func, ast.Attribute) else None
-        )
+        receiver = self.expr(node.func.value, out) if isinstance(node.func, ast.Attribute) else None
 
         # Direct sources: request.get_json(), input().
         if dotted.startswith("request.") and last in _REQUEST_CALLS:
@@ -235,8 +312,10 @@ class _Lowerer:
             self.body(node.body + node.orelse, out)
         elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
             handlers = [s for h in node.handlers for s in h.body]  # type: ignore[attr-defined]
-            self.body(node.body + handlers + node.orelse + node.finalbody,  # type: ignore[attr-defined]
-                      out)
+            self.body(
+                node.body + handlers + node.orelse + node.finalbody,  # type: ignore[attr-defined]
+                out,
+            )
         elif isinstance(node, ast.Match):
             out.append(Stmt(line, text, self.expr(node.subject, out)))
             for case in node.cases:
@@ -283,8 +362,10 @@ def _url_head(node: ast.expr) -> ast.expr | None:
     if isinstance(node, ast.Constant):
         return None
     if (
-        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "format" and isinstance(node.func.value, ast.Constant)
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "format"
+        and isinstance(node.func.value, ast.Constant)
     ):
         template = str(node.func.value.value)
         return node if template.startswith("{") else None
@@ -317,8 +398,10 @@ def _defaults_by_name(node: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str,
     args = node.args
     positional = [*args.posonlyargs, *args.args]
     mapping = {
-        a.arg: d for a, d in zip(positional[len(positional) - len(args.defaults):], args.defaults,
-                                 strict=False)
+        a.arg: d
+        for a, d in zip(
+            positional[len(positional) - len(args.defaults) :], args.defaults, strict=False
+        )
     }
     for a, d in zip(args.kwonlyargs, args.kw_defaults, strict=False):
         if d is not None:

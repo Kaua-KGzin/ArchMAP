@@ -78,10 +78,7 @@ def allow_rule_violations(
             continue
 
         allowed_targets = sorted(
-            {
-                " ".join(sorted(target_rule))
-                for _, target_rule, _ in source_rule_group
-            }
+            {" ".join(sorted(target_rule)) for _, target_rule, _ in source_rule_group}
         )
         rule_labels = sorted({rule_label for _, _, rule_label in source_rule_group})
         source_rule = source_rule_group[0][0]
@@ -148,9 +145,7 @@ def detect_rule_violations(
                     "sourceTag": " ".join(sorted(source_rule)),
                     "targetTag": " ".join(sorted(target_rule)),
                     "rule": rule_label,
-                    "message": (
-                        f"{rule_label} is forbidden but {source} depends on {target}"
-                    ),
+                    "message": (f"{rule_label} is forbidden but {source} depends on {target}"),
                 }
             )
         violations.extend(

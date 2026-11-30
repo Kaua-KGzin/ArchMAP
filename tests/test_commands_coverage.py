@@ -1,4 +1,5 @@
 """Tests for commands.py - covering watch diff, init rendering, normalize target."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -150,8 +151,14 @@ def test_build_file_risk_payload_found() -> None:
     report = {
         "projectRoot": "/project",
         "nodes": [
-            {"id": "app.py", "type": "file", "incoming": 3, "outgoing": 5, "isCircular": True,
-             "impact": {"impactCount": 2, "impactedFiles": ["b.py"]}},
+            {
+                "id": "app.py",
+                "type": "file",
+                "incoming": 3,
+                "outgoing": 5,
+                "isCircular": True,
+                "impact": {"impactCount": 2, "impactedFiles": ["b.py"]},
+            },
         ],
         "risks": {
             "top_risk_files": [

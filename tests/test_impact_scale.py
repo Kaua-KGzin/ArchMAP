@@ -1,4 +1,5 @@
 """Whole-graph impact analysis: SCC condensation, exactness and list cap."""
+
 from __future__ import annotations
 
 import random

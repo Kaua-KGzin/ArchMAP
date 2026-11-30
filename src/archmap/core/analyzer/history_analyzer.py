@@ -103,7 +103,7 @@ def _snapshot_from_report(commit: dict, report: dict) -> dict:
         "ruleViolations": len(architecture.get("ruleViolations", [])),
         "averageComplexity": round(_average_complexity(complexity), 6),
         "averageInstability": round(float(average_instability), 6),
-        "regression": False, # Will be set during trend analysis
+        "regression": False,  # Will be set during trend analysis
     }
 
 
@@ -209,11 +209,7 @@ def _build_hotspot_history(project_root: Path, report: dict) -> list[dict]:
 
 
 def _cycle_map(cycles: list[list[str]]) -> dict[str, list[str]]:
-    return {
-        _canonical_cycle(cycle): cycle
-        for cycle in cycles
-        if cycle
-    }
+    return {_canonical_cycle(cycle): cycle for cycle in cycles if cycle}
 
 
 def _canonical_cycle(cycle: list[str]) -> str:

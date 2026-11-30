@@ -92,13 +92,9 @@ def _build_prompt(report: dict) -> str:
             for v in risks.get("layer_violations", [])[:5]
         ],
         "rule_violations": [
-            f"{v.get('from')} -> {v.get('to')}"
-            for v in architecture.get("ruleViolations", [])[:5]
+            f"{v.get('from')} -> {v.get('to')}" for v in architecture.get("ruleViolations", [])[:5]
         ],
-        "circular_cycles": [
-            " -> ".join(c) if isinstance(c, list) else str(c)
-            for c in cycles[:5]
-        ],
+        "circular_cycles": [" -> ".join(c) if isinstance(c, list) else str(c) for c in cycles[:5]],
         "top_risk_files": [
             {
                 "file": r.get("file"),
@@ -130,9 +126,7 @@ def _call_claude(
 ) -> dict:
     key = api_key or os.environ.get("ANTHROPIC_API_KEY", "")
     if not key:
-        raise RuntimeError(
-            "No API key for Claude. Set ANTHROPIC_API_KEY or pass --api-key."
-        )
+        raise RuntimeError("No API key for Claude. Set ANTHROPIC_API_KEY or pass --api-key.")
 
     prompt = _build_prompt(report)
     payload = {
@@ -148,11 +142,7 @@ def _call_claude(
 
     data = _http_post(f"{base_url}/v1/messages", headers, payload, timeout)
     content_blocks = data.get("content", [])
-    text = "".join(
-        block.get("text", "")
-        for block in content_blocks
-        if block.get("type") == "text"
-    )
+    text = "".join(block.get("text", "") for block in content_blocks if block.get("type") == "text")
 
     return {
         "provider": "claude",

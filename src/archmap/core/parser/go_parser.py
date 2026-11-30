@@ -65,9 +65,7 @@ class GoParser(ParserPlugin):
                 if match:
                     module_name = match.group(1).strip()
                 replacements = _parse_go_replacements(mod_content)
-        return _resolve_go_dependency(
-            import_entries, file_id, file_ids, module_name, replacements
-        )
+        return _resolve_go_dependency(import_entries, file_id, file_ids, module_name, replacements)
 
 
 # Matches a single replace mapping, with optional version on either side:

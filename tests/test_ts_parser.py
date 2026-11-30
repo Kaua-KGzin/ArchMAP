@@ -14,6 +14,7 @@ def parser() -> TSParser:
 # Metadata
 # ---------------------------------------------------------------------------
 
+
 def test_language_is_typescript(parser: TSParser) -> None:
     assert parser.language == "typescript"
 
@@ -28,6 +29,7 @@ def test_extensions(parser: TSParser) -> None:
 # ---------------------------------------------------------------------------
 # Inherits JSParser import handling
 # ---------------------------------------------------------------------------
+
 
 def test_parses_es_import(parser: TSParser) -> None:
     src = "import { Component } from './component';"
@@ -53,6 +55,7 @@ def test_parses_export_from(parser: TSParser) -> None:
 # TS-specific: import type
 # ---------------------------------------------------------------------------
 
+
 def test_parses_import_type(parser: TSParser) -> None:
     src = "import type { Foo } from './types';"
     assert "./types" in parser.parse(src)
@@ -66,6 +69,7 @@ def test_parses_export_type_from(parser: TSParser) -> None:
 # ---------------------------------------------------------------------------
 # TS-specific: triple-slash references
 # ---------------------------------------------------------------------------
+
 
 def test_triple_slash_path_reference(parser: TSParser) -> None:
     src = '/// <reference path="./globals.d.ts" />\nimport foo from "./foo";'
@@ -117,6 +121,7 @@ def test_no_triple_slash_in_normal_comment(parser: TSParser) -> None:
 # ---------------------------------------------------------------------------
 # Resolve — delegates to JSParser resolver
 # ---------------------------------------------------------------------------
+
 
 def test_resolve_external_package_yields_package_node(parser: TSParser) -> None:
     file_ids = {"src/a.ts", "src/b.ts"}

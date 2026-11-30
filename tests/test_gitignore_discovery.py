@@ -66,7 +66,10 @@ def test_respect_gitignore_off_keeps_previous_behaviour(tmp_path):
     root = _repo(tmp_path)
     found = discover_source_files(root)
     assert _ids(root, found) == {
-        "src/app.ts", "src/api.gen.ts", "src/keep.gen.ts", "out/deep/bundle.js",
+        "src/app.ts",
+        "src/api.gen.ts",
+        "src/keep.gen.ts",
+        "out/deep/bundle.js",
     }
 
 

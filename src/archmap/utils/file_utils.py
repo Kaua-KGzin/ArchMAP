@@ -53,15 +53,52 @@ DEFAULT_IGNORE_DIRS = {
 # Third-party code copied into a repository. It is kept in the graph (it is
 # real code the project links) but must not dominate risk rankings or be
 # reported as the project's own vulnerabilities.
-VENDOR_DIR_NAMES = frozenset({
-    "vendor", "vendors", "vendored", "third_party", "third-party", "thirdparty",
-    "3rdparty", "extern", "ext", "deps", "external_libs", "contrib",
-})
-VENDOR_LIBRARY_NAMES = frozenset({
-    "imgui", "stb", "glad", "glfw", "glm", "minhook", "detours", "nlohmann", "rapidjson",
-    "spdlog", "freetype", "lua", "luajit", "sqlite3", "zlib", "curl", "openssl", "boost",
-    "eigen", "catch2", "gtest", "googletest", "doctest", "json-c", "cjson", "miniaudio",
-})
+VENDOR_DIR_NAMES = frozenset(
+    {
+        "vendor",
+        "vendors",
+        "vendored",
+        "third_party",
+        "third-party",
+        "thirdparty",
+        "3rdparty",
+        "extern",
+        "ext",
+        "deps",
+        "external_libs",
+        "contrib",
+    }
+)
+VENDOR_LIBRARY_NAMES = frozenset(
+    {
+        "imgui",
+        "stb",
+        "glad",
+        "glfw",
+        "glm",
+        "minhook",
+        "detours",
+        "nlohmann",
+        "rapidjson",
+        "spdlog",
+        "freetype",
+        "lua",
+        "luajit",
+        "sqlite3",
+        "zlib",
+        "curl",
+        "openssl",
+        "boost",
+        "eigen",
+        "catch2",
+        "gtest",
+        "googletest",
+        "doctest",
+        "json-c",
+        "cjson",
+        "miniaudio",
+    }
+)
 
 
 def is_vendored_path(file_id: str) -> bool:
@@ -160,9 +197,7 @@ def walk_project_files(
         rel = base.relative_to(project_root).as_posix() if git_dirs or git_files else ""
         prefix = "" if rel == "." else rel + "/"
         dirnames[:] = [
-            d
-            for d in dirnames
-            if d.casefold() not in ignored and prefix + d not in git_dirs
+            d for d in dirnames if d.casefold() not in ignored and prefix + d not in git_dirs
         ]
         for name in filenames:
             if git_files and prefix + name in git_files:
@@ -184,8 +219,15 @@ def git_ignored_paths(project_root: Path) -> tuple[set[str], set[str]] | None:
     try:
         completed = subprocess.run(
             [
-                "git", "-C", str(project_root), "ls-files", "-z",
-                "--others", "--ignored", "--exclude-standard", "--directory",
+                "git",
+                "-C",
+                str(project_root),
+                "ls-files",
+                "-z",
+                "--others",
+                "--ignored",
+                "--exclude-standard",
+                "--directory",
             ],
             capture_output=True,
             timeout=60,

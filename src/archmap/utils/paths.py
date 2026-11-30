@@ -18,8 +18,7 @@ def resolve_inside(root: str | Path, user_path: str) -> Path:
     resolved = (candidate if candidate.is_absolute() else base / candidate).resolve()
     if resolved != base and base not in resolved.parents:
         raise ValueError(
-            f"'{user_path}' is outside the project root {base}; open a project "
-            "that contains it"
+            f"'{user_path}' is outside the project root {base}; open a project that contains it"
         )
     if not resolved.exists():
         raise ValueError(f"'{user_path}' does not exist")

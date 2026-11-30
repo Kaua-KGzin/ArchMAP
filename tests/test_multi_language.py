@@ -6,6 +6,7 @@ from archmap.core.parser import parse_project
 def _virtual(files: dict[str, str]):
     return parse_project(".", virtual_files=files)
 
+
 def test_go_imports() -> None:
     virtual = {
         "main.go": (
@@ -23,6 +24,7 @@ def test_go_imports() -> None:
     assert "pkg:strings" in dep_ids
     assert "pkg:hello" not in dep_ids
 
+
 def test_php_imports() -> None:
     virtual = {
         "index.php": '<?php\nuse App\\Models\\User;\nrequire_once "config.php";\n',
@@ -33,6 +35,7 @@ def test_php_imports() -> None:
     assert "pkg:App\\Models\\User" in dep_ids
     assert "pkg:config.php" in dep_ids
 
+
 def test_java_imports() -> None:
     virtual = {
         "Main.java": "import java.util.List;\nimport com.example.service.*;\n",
@@ -42,6 +45,7 @@ def test_java_imports() -> None:
     dep_ids = {d["id"] for d in main_file["dependencies"]}
     assert "pkg:java.util.List" in dep_ids
     assert "pkg:com.example.service.*" in dep_ids
+
 
 def test_cpp_imports() -> None:
     virtual = {

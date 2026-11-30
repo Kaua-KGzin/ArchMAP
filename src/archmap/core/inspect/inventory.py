@@ -111,16 +111,18 @@ def inspect_directory(
             finding["file"] = rel
             finding["evidence"] = [f"File: {rel}", *finding["evidence"][1:]]
             findings.append(finding)
-        binaries.append({
-            "file": rel,
-            "format": fmt["format"],
-            "description": fmt["description"],
-            "size": size,
-            "sha256": report["hashes"]["sha256"],
-            "libraries": libraries,
-            "findingCount": len(report["findings"]),
-            "hardening": (details or {}).get("hardening"),
-        })
+        binaries.append(
+            {
+                "file": rel,
+                "format": fmt["format"],
+                "description": fmt["description"],
+                "size": size,
+                "sha256": report["hashes"]["sha256"],
+                "libraries": libraries,
+                "findingCount": len(report["findings"]),
+                "hardening": (details or {}).get("hardening"),
+            }
+        )
 
     nodes: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, str]] = []

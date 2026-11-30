@@ -502,10 +502,9 @@ def test_run_history_resolves_repo_and_prints_result(monkeypatch, tmp_path) -> N
     monkeypatch.setattr(
         cli_commands,
         "analyze_git_history",
-        lambda repo_root, ref, limit: seen.update(
-            {"repo_root": repo_root, "ref": ref, "limit": limit}
-        )
-        or {"snapshots": []},
+        lambda repo_root, ref, limit: (
+            seen.update({"repo_root": repo_root, "ref": ref, "limit": limit}) or {"snapshots": []}
+        ),
     )
     monkeypatch.setattr(
         cli_commands,
@@ -573,11 +572,7 @@ def test_run_risk_prints_report_when_not_json(monkeypatch, capsys) -> None:
                 "impact": {"impactCount": 1, "impactedFiles": ["src/utils.py"]},
             }
         ],
-        "risks": {
-            "top_risk_files": [
-                {"file": "src/app.py", "riskScore": 45, "signals": ["hub"]}
-            ]
-        },
+        "risks": {"top_risk_files": [{"file": "src/app.py", "riskScore": 45, "signals": ["hub"]}]},
     }
 
     monkeypatch.setattr(cli_commands, "analyze_project", lambda path, **kwargs: report)
@@ -664,8 +659,10 @@ def test_run_serve_starts_watch_thread(monkeypatch, tmp_path, capsys) -> None:
 def test_run_analyze_with_impact_flag(monkeypatch, capsys) -> None:
     report = {
         "metrics": {
-            "filesAnalyzed": 2, "totalDependencies": 1,
-            "circularDependencyCount": 0, "complexity": [],
+            "filesAnalyzed": 2,
+            "totalDependencies": 1,
+            "circularDependencyCount": 0,
+            "complexity": [],
         },
         "risks": {"top_risk_files": []},
         "nodes": [
@@ -796,6 +793,7 @@ def test_get_project_mtimes_handles_oserror(monkeypatch, tmp_path) -> None:
     src_file.write_text("x = 1\n", encoding="utf-8")
 
     import archmap.utils.file_utils as fu
+
     monkeypatch.setattr(fu, "discover_source_files", lambda _: [src_file])
 
     original_stat = Path.stat
@@ -851,9 +849,16 @@ def _stub_serve(monkeypatch, tmp_path, export_outputs, seen: dict[str, object]) 
         cli_commands, "start_arch_hub_registration", lambda *_a, **_k: seen.update({"hub": True})
     )
     return Namespace(
-        path=str(tmp_path), format="json", out=".codeatlas/graph.json", out_mermaid=None,
-        out_cytoscape=None, include_cytoscape=False, no_subgraphs=False,
-        host="0.0.0.0", port=3000, no_open=True,
+        path=str(tmp_path),
+        format="json",
+        out=".codeatlas/graph.json",
+        out_mermaid=None,
+        out_cytoscape=None,
+        include_cytoscape=False,
+        no_subgraphs=False,
+        host="0.0.0.0",
+        port=3000,
+        no_open=True,
     )
 
 

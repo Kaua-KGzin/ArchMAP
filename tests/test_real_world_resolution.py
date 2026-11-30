@@ -16,14 +16,16 @@ def _parsed(files: dict[str, str]) -> dict[str, dict]:
 def test_dotted_basenames_resolve() -> None:
     # NestJS/Angular naming: `.service`, `.controller`, `.module` are part of
     # the basename, not the extension. These used to be 100% unresolved.
-    parsed = _parsed({
-        "src/app.module.ts": (
-            "import { UserService } from './users/user.service';\n"
-            "import { UsersModule } from './users/users.module';\n"
-        ),
-        "src/users/user.service.ts": "export class UserService {}\n",
-        "src/users/users.module.ts": "export class UsersModule {}\n",
-    })
+    parsed = _parsed(
+        {
+            "src/app.module.ts": (
+                "import { UserService } from './users/user.service';\n"
+                "import { UsersModule } from './users/users.module';\n"
+            ),
+            "src/users/user.service.ts": "export class UserService {}\n",
+            "src/users/users.module.ts": "export class UsersModule {}\n",
+        }
+    )
     app = parsed["src/app.module.ts"]
     assert {d["id"] for d in app["dependencies"]} == {
         "src/users/user.service.ts",
@@ -33,29 +35,37 @@ def test_dotted_basenames_resolve() -> None:
 
 
 def test_esm_js_specifier_maps_to_ts_source() -> None:
-    parsed = _parsed({
-        "src/index.ts": "import { x } from './util.js';\n",
-        "src/util.ts": "export const x = 1;\n",
-    })
+    parsed = _parsed(
+        {
+            "src/index.ts": "import { x } from './util.js';\n",
+            "src/util.ts": "export const x = 1;\n",
+        }
+    )
     assert {d["id"] for d in parsed["src/index.ts"]["dependencies"]} == {"src/util.ts"}
 
 
 def test_asset_imports_are_not_unresolved() -> None:
-    parsed = _parsed({
-        "app/layout.tsx": "import './globals.css';\nimport logo from './logo.svg?url';\n",
-    })
+    parsed = _parsed(
+        {
+            "app/layout.tsx": "import './globals.css';\nimport logo from './logo.svg?url';\n",
+        }
+    )
     assert parsed["app/layout.tsx"]["unresolvedImports"] == []
 
 
 def test_build_output_import_maps_back_to_source() -> None:
-    parsed = _parsed({
-        "tsconfig.json": json.dumps({
-            "compilerOptions": {"outDir": "./dist", "baseUrl": "./"},
-            "include": ["src/**/*"],
-        }),
-        "api/index.js": "const { AppModule } = require('../dist/app.module');\n",
-        "src/app.module.ts": "export class AppModule {}\n",
-    })
+    parsed = _parsed(
+        {
+            "tsconfig.json": json.dumps(
+                {
+                    "compilerOptions": {"outDir": "./dist", "baseUrl": "./"},
+                    "include": ["src/**/*"],
+                }
+            ),
+            "api/index.js": "const { AppModule } = require('../dist/app.module');\n",
+            "src/app.module.ts": "export class AppModule {}\n",
+        }
+    )
     assert {d["id"] for d in parsed["api/index.js"]["dependencies"]} == {"src/app.module.ts"}
 
 

@@ -1,4 +1,5 @@
 """Tests for Python dependency resolution, including absolute from-imports."""
+
 from __future__ import annotations
 
 from archmap.core.parser import parse_project

@@ -13,9 +13,7 @@ def _make_args(
     print_only: bool = False,
     quiet: bool = False,
 ) -> argparse.Namespace:
-    return argparse.Namespace(
-        path=path, out=out, print_only=print_only, quiet=quiet, parallel=True
-    )
+    return argparse.Namespace(path=path, out=out, print_only=print_only, quiet=quiet, parallel=True)
 
 
 def _write_small_project(root: Path) -> None:

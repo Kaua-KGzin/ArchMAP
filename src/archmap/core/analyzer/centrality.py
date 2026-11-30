@@ -145,11 +145,7 @@ def build_centrality_findings(
     sampled = meta.get("method") == "sampled"
     typical = statistics.median(scores.values()) if scores else 0.0
     ranked = sorted(
-        (
-            (f, s)
-            for f, s in scores.items()
-            if s >= MIN_BOTTLENECK_SCORE and not is_test_file(f)
-        ),
+        ((f, s) for f, s in scores.items() if s >= MIN_BOTTLENECK_SCORE and not is_test_file(f)),
         key=lambda kv: (-kv[1], kv[0]),
     )
     findings: list[Finding] = []

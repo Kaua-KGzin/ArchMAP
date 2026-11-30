@@ -81,9 +81,7 @@ def make_dependency() -> Callable[..., dict]:
         dependency_label = label
         if dependency_label is None:
             dependency_label = (
-                normalized.removeprefix("pkg:")
-                if dependency_type == "package"
-                else normalized
+                normalized.removeprefix("pkg:") if dependency_type == "package" else normalized
             )
         return {
             "id": normalized,

@@ -19,6 +19,7 @@ Usage:
 
 Exit code 0 when every active check passes, 1 on a regression.
 """
+
 from __future__ import annotations
 
 import argparse

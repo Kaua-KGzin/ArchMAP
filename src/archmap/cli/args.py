@@ -188,7 +188,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="exit with code 2 when architecture health score falls below this threshold",
     )
     analyze_parser.add_argument(
-        "--quiet", "-q",
+        "--quiet",
+        "-q",
         action="store_true",
         dest="quiet",
         help="suppress banner, insights, and hints — print only violations (useful in CI)",
@@ -913,7 +914,10 @@ def _add_reverse_engineering_parsers(subparsers: Any) -> None:
         help="start offset; accepts 0x hex and negative values (from end of file)",
     )
     hexdump_parser.add_argument(
-        "-n", "--length", type=lambda text: int(text, 0), default=256,
+        "-n",
+        "--length",
+        type=lambda text: int(text, 0),
+        default=256,
         help="number of bytes to dump (default: 256, max: 65536)",
     )
     hexdump_parser.add_argument(
@@ -928,9 +932,7 @@ def _add_reverse_engineering_parsers(subparsers: Any) -> None:
     strings_parser.add_argument(
         "-n", "--min-length", type=int, default=4, help="minimum string length (default: 4)"
     )
-    strings_parser.add_argument(
-        "--encoding", choices=["ascii", "utf16le", "both"], default="both"
-    )
+    strings_parser.add_argument("--encoding", choices=["ascii", "utf16le", "both"], default="both")
     strings_parser.add_argument(
         "--interesting",
         action="store_true",
@@ -962,13 +964,13 @@ def _add_reverse_engineering_parsers(subparsers: Any) -> None:
         "--no-code",
         action="store_true",
         help="skip the pattern-based code checks (CODE-*: injection, deserialization, "
-             "TLS, weak crypto, memory-unsafe C calls)",
+        "TLS, weak crypto, memory-unsafe C calls)",
     )
     audit_parser.add_argument(
         "--no-taint",
         action="store_true",
         help="skip the interprocedural data-flow analysis (TAINT-*: untrusted input "
-             "reaching SQL, shell, eval, file paths, URLs, HTML, redirects)",
+        "reaching SQL, shell, eval, file paths, URLs, HTML, redirects)",
     )
     audit_parser.add_argument(
         "--sarif",
@@ -1000,13 +1002,18 @@ def _add_reverse_engineering_parsers(subparsers: Any) -> None:
     )
     context_parser.add_argument("path", nargs="?", default=".")
     context_parser.add_argument(
-        "--budget", type=int, default=8000, metavar="TOKENS",
+        "--budget",
+        type=int,
+        default=8000,
+        metavar="TOKENS",
         help="approximate tokens available for reading files (default: 8000)",
     )
     context_parser.add_argument("--max-files", type=int, default=15, metavar="N")
     context_parser.add_argument("--json", action="store_true")
     context_parser.add_argument(
-        "--parallel", action=argparse.BooleanOptionalAction, default=True,
+        "--parallel",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="enable parallel file parsing",
     )
 
@@ -1033,7 +1040,9 @@ def _add_reverse_engineering_parsers(subparsers: Any) -> None:
     )
     hub_report_parser.add_argument("--json", action="store_true")
     hub_report_parser.add_argument(
-        "--parallel", action=argparse.BooleanOptionalAction, default=True,
+        "--parallel",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="enable parallel file parsing",
     )
 

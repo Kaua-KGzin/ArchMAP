@@ -101,6 +101,7 @@ def mock_analysis(monkeypatch: pytest.MonkeyPatch) -> None:
 # Tool tests
 # ---------------------------------------------------------------------------
 
+
 def test_get_architecture_summary(mock_analysis: None) -> None:
     result = _tool_get_architecture_summary("/fake/project")
     assert result["healthScore"] == 72
@@ -245,9 +246,7 @@ def test_get_network_exposure_calls_scan_and_correlate(
         lambda path, config: [],
     )
 
-    result = _tool_get_network_exposure(
-        "/fake/project", "192.168.1.10", "22,80", None, None, 0.5
-    )
+    result = _tool_get_network_exposure("/fake/project", "192.168.1.10", "22,80", None, None, 0.5)
     assert result == {"findings": [], "summary": {"openPorts": 0}}
     assert captured["target"] == "192.168.1.10"
     assert captured["ports_spec"] == "22,80"
@@ -310,6 +309,7 @@ def test_get_analysis_recomputes_when_fingerprint_changes(
 # ---------------------------------------------------------------------------
 # Dispatch / protocol tests
 # ---------------------------------------------------------------------------
+
 
 def test_dispatch_initialize() -> None:
     msg = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}

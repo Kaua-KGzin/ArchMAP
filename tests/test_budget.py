@@ -227,9 +227,10 @@ def test_cli_prints_budget_lines_unless_quiet(
     assert lines
     assert lines[0].startswith("[budget] impact was reduced by the 1e-06 s time budget (cli): ")
 
-    assert main(
-        ["analyze", str(tmp_path), "--time-budget", "0.000001", "--quiet", "--out", str(out)]
-    ) == 0
+    assert (
+        main(["analyze", str(tmp_path), "--time-budget", "0.000001", "--quiet", "--out", str(out)])
+        == 0
+    )
     assert "[budget]" not in capsys.readouterr().err
 
 

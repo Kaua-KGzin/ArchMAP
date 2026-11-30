@@ -15,7 +15,8 @@ def explain_project(nodes: list[dict], edges: list[dict], lang: str = "en") -> d
             # segment, so `Shop.Api/Services/X.cs` showed no "services" at all.
             file_id = str(node.get("id", ""))
             folders = (
-                file_id.split("/")[:-1] if "/" in file_id
+                file_id.split("/")[:-1]
+                if "/" in file_id
                 else str(node.get("folder", "")).split("/")
             )
             for part in folders:
@@ -28,17 +29,13 @@ def explain_project(nodes: list[dict], edges: list[dict], lang: str = "en") -> d
         k in folder_counts for k in ["api", "controllers", "routes", "handlers", "endpoints"]
     )
     has_logic = any(
-        k in folder_counts
-        for k in ["services", "logic", "use_cases", "app", "application"]
+        k in folder_counts for k in ["services", "logic", "use_cases", "app", "application"]
     )
     has_db = any(
         k in folder_counts
         for k in ["db", "database", "data", "models", "repository", "infra", "infrastructure"]
     )
-    has_ui = any(
-        k in folder_counts
-        for k in ["ui", "web", "templates", "static", "components"]
-    )
+    has_ui = any(k in folder_counts for k in ["ui", "web", "templates", "static", "components"])
     has_cli = any(k in folder_counts for k in ["cli", "commands", "args"])
 
     # Architecture Classification
@@ -68,8 +65,8 @@ def explain_project(nodes: list[dict], edges: list[dict], lang: str = "en") -> d
             "logic": has_logic,
             "database": has_db,
             "ui": has_ui,
-            "cli": has_cli
-        }
+            "cli": has_cli,
+        },
     }
 
 
@@ -83,8 +80,7 @@ _SIMPLE: dict[str, dict[str, str]] = {
         "intro": "This project appears to be {desc}. ",
         "files": "It contains {count} files organised in structured folders. ",
         "separated": (
-            "Business logic is kept apart from data storage, which is a good sign "
-            "of organisation."
+            "Business logic is kept apart from data storage, which is a good sign of organisation."
         ),
     },
     "pt": {

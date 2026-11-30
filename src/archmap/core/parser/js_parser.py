@@ -51,9 +51,7 @@ class JSParser(ParserPlugin):
                     resolved.append(dep)
         return resolved
 
-    def is_import_known(
-        self, entry: Any, file_id: str, file_ids: set[str], **kwargs: Any
-    ) -> bool:
+    def is_import_known(self, entry: Any, file_id: str, file_ids: set[str], **kwargs: Any) -> bool:
         """Stylesheet/asset imports are handled by the bundler, not unresolved code."""
         from pathlib import PurePosixPath
 

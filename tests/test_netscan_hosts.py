@@ -53,9 +53,7 @@ def test_resolve_host_returns_none_for_bad_hostname() -> None:
 
 def test_discover_hosts_filters_to_alive(monkeypatch) -> None:
     alive_ips = {"10.0.0.1", "10.0.0.3"}
-    monkeypatch.setattr(
-        netscan_hosts, "is_host_alive", lambda ip, **_kw: ip in alive_ips
-    )
+    monkeypatch.setattr(netscan_hosts, "is_host_alive", lambda ip, **_kw: ip in alive_ips)
 
     result = netscan_hosts.discover_hosts(
         ["10.0.0.1", "10.0.0.2", "10.0.0.3"], timeout=0.1, concurrency=10

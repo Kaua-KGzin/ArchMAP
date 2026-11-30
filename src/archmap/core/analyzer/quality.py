@@ -76,9 +76,7 @@ def build_analysis_quality(
     resolved_imports = 0
     for parsed in parsed_files:
         lang = str(parsed.get("language", "unknown"))
-        entry = languages.setdefault(
-            lang, {"files": 0, "imports": 0, "resolved": 0, "failures": 0}
-        )
+        entry = languages.setdefault(lang, {"files": 0, "imports": 0, "resolved": 0, "failures": 0})
         entry["files"] += 1
         entry["imports"] += int(parsed.get("importsTotal", 0))
         entry["resolved"] += int(parsed.get("importsResolved", 0))

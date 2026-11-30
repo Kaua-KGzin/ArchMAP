@@ -86,9 +86,7 @@ def test_mermaid_exporter_subgraphs(tmp_path):
             {"id": "readme.md", "label": "readme.md", "type": "file"},
         ],
         "edges": [],
-        "architecture": {
-            "activeLayerOrder": {"cli": 5, "utils": 1}
-        }
+        "architecture": {"activeLayerOrder": {"cli": 5, "utils": 1}},
     }
 
     # Enable subgraphs
@@ -114,9 +112,7 @@ def test_mermaid_exporter_no_subgraphs(tmp_path):
             {"id": "src/cli/main.py", "label": "main.py", "type": "file"},
         ],
         "edges": [],
-        "architecture": {
-            "activeLayerOrder": {"cli": 5}
-        }
+        "architecture": {"activeLayerOrder": {"cli": 5}},
     }
 
     # Disable subgraphs
@@ -150,8 +146,17 @@ def test_json_export_includes_findings(tmp_path):
     }
     data = json.loads(export_graph_as_json(report, tmp_path / "g.json").read_text(encoding="utf-8"))
     assert data["findings"][0]["key"] == "god_module|a.py"
-    for key in ("tool", "projectRoot", "nodes", "edges", "metrics", "cycles", "risks",
-                "architecture", "detailed"):
+    for key in (
+        "tool",
+        "projectRoot",
+        "nodes",
+        "edges",
+        "metrics",
+        "cycles",
+        "risks",
+        "architecture",
+        "detailed",
+    ):
         assert key in data
 
 

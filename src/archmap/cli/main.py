@@ -94,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         import argcomplete
+
         argcomplete.autocomplete(parser)
     except ImportError:
         pass

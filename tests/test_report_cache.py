@@ -1,4 +1,5 @@
 """Report cache (``.archmap/cache.json``): size cap, one load per run, shared discovery."""
+
 from __future__ import annotations
 
 import os
@@ -167,9 +168,7 @@ def test_parse_with_scan_equals_parse_without(tmp_path: Path) -> None:
     def run(use_scan: bool) -> dict[str, Any]:
         scan = scan_project(root, config) if use_scan else None
         result = dict(parse_project(root, config=config, index=FileIndex("env"), scan=scan))
-        result["diagnostics"] = {
-            k: v for k, v in result["diagnostics"].items() if k != "timingsMs"
-        }
+        result["diagnostics"] = {k: v for k, v in result["diagnostics"].items() if k != "timingsMs"}
         return result
 
     with_scan, without = run(True), run(False)

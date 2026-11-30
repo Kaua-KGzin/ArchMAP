@@ -1,4 +1,5 @@
 """Index-aware ``parse_project``: unchanged files are neither read nor parsed."""
+
 from __future__ import annotations
 
 import json

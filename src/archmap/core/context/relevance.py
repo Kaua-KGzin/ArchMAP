@@ -34,17 +34,82 @@ _B = 0.75
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 _CAMEL = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
 _STOPWORDS = {
-    "the", "and", "for", "with", "that", "this", "from", "into", "when", "then", "else",
-    "not", "are", "was", "but", "all", "any", "can", "has", "have", "will", "should",
-    "fix", "add", "use", "make", "need", "want", "please", "there", "where", "which",
-    "self", "return", "import", "def", "class", "const", "let", "var", "function", "true",
-    "false", "none", "null", "new", "public", "private", "static", "void", "int", "str",
+    "the",
+    "and",
+    "for",
+    "with",
+    "that",
+    "this",
+    "from",
+    "into",
+    "when",
+    "then",
+    "else",
+    "not",
+    "are",
+    "was",
+    "but",
+    "all",
+    "any",
+    "can",
+    "has",
+    "have",
+    "will",
+    "should",
+    "fix",
+    "add",
+    "use",
+    "make",
+    "need",
+    "want",
+    "please",
+    "there",
+    "where",
+    "which",
+    "self",
+    "return",
+    "import",
+    "def",
+    "class",
+    "const",
+    "let",
+    "var",
+    "function",
+    "true",
+    "false",
+    "none",
+    "null",
+    "new",
+    "public",
+    "private",
+    "static",
+    "void",
+    "int",
+    "str",
 }
 # Language keywords are noise in code but ordinary words in a task ("sale return",
 # "new customer"), so the task text and file paths keep them.
 _CODE_KEYWORDS = {
-    "self", "return", "import", "def", "class", "const", "let", "var", "function", "true",
-    "false", "none", "null", "new", "public", "private", "static", "void", "int", "str",
+    "self",
+    "return",
+    "import",
+    "def",
+    "class",
+    "const",
+    "let",
+    "var",
+    "function",
+    "true",
+    "false",
+    "none",
+    "null",
+    "new",
+    "public",
+    "private",
+    "static",
+    "void",
+    "int",
+    "str",
 }
 _QUERY_STOPWORDS = _STOPWORDS - _CODE_KEYWORDS
 
@@ -143,8 +208,7 @@ def rank_relevant_files(
     total_docs = len(documents) or 1
     avg_len = sum(sum(d.values()) for d in documents.values()) / total_docs or 1.0
     doc_freq = {
-        t: sum(1 for f, d in documents.items() if t in d or t in path_terms[f])
-        for t in query_terms
+        t: sum(1 for f, d in documents.items() if t in d or t in path_terms[f]) for t in query_terms
     }
 
     lexical: dict[str, float] = {}
@@ -191,8 +255,10 @@ def rank_relevant_files(
             relation = "imported by" if neighbor in outgoing[file_id] else "imports"
             via[neighbor].append(f"{relation} {file_id}")
 
-    risk = {item["file"]: item.get("riskScore", 0) for item in
-            report.get("risks", {}).get("top_risk_files", [])}
+    risk = {
+        item["file"]: item.get("riskScore", 0)
+        for item in report.get("risks", {}).get("top_risk_files", [])
+    }
     ranked = sorted(scores, key=lambda f: (-scores[f], -risk.get(f, 0), f))
 
     picked: list[dict[str, Any]] = []
@@ -226,19 +292,21 @@ def rank_relevant_files(
         if file_id in matched:
             reasons.append("matches " + ", ".join(matched[file_id]))
         reasons.extend(sorted(set(via.get(file_id, [])))[:3])
-        picked.append({
-            "file": file_id,
-            "score": round(scores[file_id], 3),
-            "role": "match" if file_id in lexical else "neighbor",
-            "estimatedTokens": tokens,
-            "fileTokens": file_tokens,
-            "excerpt": excerpt,
-            "reasons": reasons,
-            "dependents": int(node.get("incoming", 0)),
-            "imports": int(node.get("outgoing", 0)),
-            "riskScore": risk.get(file_id),
-            "snippets": _snippets(texts.get(file_id, ""), query_terms, snippets_per_file),
-        })
+        picked.append(
+            {
+                "file": file_id,
+                "score": round(scores[file_id], 3),
+                "role": "match" if file_id in lexical else "neighbor",
+                "estimatedTokens": tokens,
+                "fileTokens": file_tokens,
+                "excerpt": excerpt,
+                "reasons": reasons,
+                "dependents": int(node.get("incoming", 0)),
+                "imports": int(node.get("outgoing", 0)),
+                "riskScore": risk.get(file_id),
+                "snippets": _snippets(texts.get(file_id, ""), query_terms, snippets_per_file),
+            }
+        )
 
     return {
         "task": task,
@@ -264,9 +332,10 @@ def _snippets(text: str, query_terms: list[str], limit: int) -> list[dict[str, A
         if hits:
             scored.append((hits, number, line.strip()[:160]))
     scored.sort(key=lambda item: (-item[0], item[1]))
-    return [{"line": number, "text": line} for _, number, line in sorted(
-        scored[:limit], key=lambda item: item[1]
-    )]
+    return [
+        {"line": number, "text": line}
+        for _, number, line in sorted(scored[:limit], key=lambda item: item[1])
+    ]
 
 
 EXCERPT_CONTEXT_LINES = 12
@@ -282,8 +351,10 @@ def _excerpt(text: str, query_terms: list[str]) -> tuple[list[dict[str, int]], i
     lines = text.splitlines(keepends=True)
     wanted = set(query_terms)
     hits = sorted(
-        ((len(wanted.intersection(tokenize(line))), number) for number, line in
-         enumerate(lines, start=1)),
+        (
+            (len(wanted.intersection(tokenize(line))), number)
+            for number, line in enumerate(lines, start=1)
+        ),
         key=lambda item: (-item[0], item[1]),
     )
     chosen = sorted(number for count, number in hits[:EXCERPT_HIT_LINES] if count)
@@ -295,5 +366,5 @@ def _excerpt(text: str, query_terms: list[str]) -> tuple[list[dict[str, int]], i
             ranges[-1][1] = max(ranges[-1][1], end)
         else:
             ranges.append([start, end])
-    size = sum(len(line) for start, end in ranges for line in lines[start - 1:end])
+    size = sum(len(line) for start, end in ranges for line in lines[start - 1 : end])
     return [{"start": s, "end": e} for s, e in ranges], max(1, size // BYTES_PER_TOKEN)

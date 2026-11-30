@@ -68,9 +68,7 @@ class CSharpParser(ParserPlugin):
                 resolved.extend(_resolve_csharp_dependency(entry, file_id, set()))
         return resolved
 
-    def is_import_known(
-        self, entry: Any, file_id: str, file_ids: set[str], **kwargs: Any
-    ) -> bool:
+    def is_import_known(self, entry: Any, file_id: str, file_ids: set[str], **kwargs: Any) -> bool:
         """A ``using`` of a project namespace is resolved even when it adds no edge."""
         from archmap.core.parser.csharp_index import index_for
 

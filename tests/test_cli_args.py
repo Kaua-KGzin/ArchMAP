@@ -171,17 +171,21 @@ def test_build_parser_netscan_accepts_overrides() -> None:
         [
             "netscan",
             "10.0.0.1",
-            "--ports", "22,80",
+            "--ports",
+            "22,80",
             "--discover-only",
             "--no-fingerprint",
             "--use-nmap",
             "--nmap-args=-sV",
             "--os-detection",
             "--scripts",
-            "--timeout", "2.5",
-            "--concurrency", "50",
+            "--timeout",
+            "2.5",
+            "--concurrency",
+            "50",
             "--json",
-            "--out", "report.json",
+            "--out",
+            "report.json",
         ]
     )
 

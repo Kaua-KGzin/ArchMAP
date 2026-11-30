@@ -115,9 +115,7 @@ def render_network_section(snapshot: Snapshot) -> list[str]:
     return lines
 
 
-def generate_memory_digest(
-    report: dict[str, Any], network_snapshot: Snapshot | None = None
-) -> str:
+def generate_memory_digest(report: dict[str, Any], network_snapshot: Snapshot | None = None) -> str:
     """Render a compact, token-efficient markdown snapshot of an analyzed
     project's architecture — health, risks, cycles, violations.
 
@@ -243,7 +241,7 @@ def generate_memory_digest(
         ),
         (
             "- For a specific task, call the `archmap mcp` tool `get_relevant_context` "
-            "(or `archmap context \"<task>\"`) to get the files to read in order. For "
+            '(or `archmap context "<task>"`) to get the files to read in order. For '
             "live detail use `get_file_context`, `impact_analysis`, `trace_reachability`, "
             "`run_checks`, `diff_architecture`, `list_findings`, `get_analysis_quality`; "
             "for binaries and unknown files, `inspect_path`, `extract_strings`, `hexdump`."

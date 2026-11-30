@@ -298,14 +298,48 @@ _TS_EMITTED_SOURCES = {
     ".cjs": (".cts",),
 }
 # Non-code files bundlers let source import (`import "./globals.css"`).
-ASSET_EXTENSIONS = frozenset({
-    ".css", ".scss", ".sass", ".less", ".styl", ".pcss",
-    ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico", ".bmp",
-    ".woff", ".woff2", ".ttf", ".otf", ".eot",
-    ".mp3", ".mp4", ".webm", ".wav", ".ogg",
-    ".html", ".md", ".mdx", ".txt", ".yaml", ".yml", ".toml", ".graphql", ".gql",
-    ".wasm", ".glsl", ".vert", ".frag",
-})
+ASSET_EXTENSIONS = frozenset(
+    {
+        ".css",
+        ".scss",
+        ".sass",
+        ".less",
+        ".styl",
+        ".pcss",
+        ".svg",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".avif",
+        ".ico",
+        ".bmp",
+        ".woff",
+        ".woff2",
+        ".ttf",
+        ".otf",
+        ".eot",
+        ".mp3",
+        ".mp4",
+        ".webm",
+        ".wav",
+        ".ogg",
+        ".html",
+        ".md",
+        ".mdx",
+        ".txt",
+        ".yaml",
+        ".yml",
+        ".toml",
+        ".graphql",
+        ".gql",
+        ".wasm",
+        ".glsl",
+        ".vert",
+        ".frag",
+    }
+)
 
 
 def _find_matching_file(
@@ -399,9 +433,7 @@ def _resolve_go_dependency(
         normalized_dir = normalize_file_id(package_dir).strip("/")
         found = False
         for fid in file_ids:
-            if normalize_file_id(posixpath.dirname(fid)) == normalized_dir and fid.endswith(
-                ".go"
-            ):
+            if normalize_file_id(posixpath.dirname(fid)) == normalized_dir and fid.endswith(".go"):
                 resolved.append(_make_file_dependency(fid))
                 found = True
         return found
@@ -471,9 +503,8 @@ def _resolve_php_dependency(
             normalized_candidate = partial_path.casefold() + ".php"
 
             for fid in file_ids:
-                if (
-                    fid.casefold() == normalized_candidate
-                    or fid.casefold().endswith("/" + normalized_candidate)
+                if fid.casefold() == normalized_candidate or fid.casefold().endswith(
+                    "/" + normalized_candidate
                 ):
                     return [_make_file_dependency(fid)]
 
@@ -486,9 +517,7 @@ def _resolve_php_dependency(
     return []
 
 
-def _resolve_php_psr4(
-    namespace: str, psr4: dict[str, list[str]], file_ids: set[str]
-) -> str | None:
+def _resolve_php_psr4(namespace: str, psr4: dict[str, list[str]], file_ids: set[str]) -> str | None:
     """Resolve a PHP namespace via composer PSR-4 autoload prefixes.
 
     e.g. with {"App\\": "src/"}, ``App\\Models\\User`` -> ``src/Models/User.php``.
@@ -504,7 +533,7 @@ def _resolve_php_psr4(
             norm_ns == clean_prefix or norm_ns.startswith(clean_prefix + "\\")
         ):
             continue
-        remainder = norm_ns[len(clean_prefix):].lstrip("\\") if clean_prefix else norm_ns
+        remainder = norm_ns[len(clean_prefix) :].lstrip("\\") if clean_prefix else norm_ns
         sub_path = remainder.replace("\\", "/")
         for base_dir in psr4[prefix]:
             candidate = _safe_norm_join(normalize_file_id(base_dir.rstrip("/")), sub_path)
@@ -523,9 +552,7 @@ def _find_php_module(base_candidate: str, file_ids: set[str]) -> str | None:
     return None
 
 
-def _resolve_java_dependency(
-    specifier: str, file_id: str, file_ids: set[str]
-) -> list[Dependency]:
+def _resolve_java_dependency(specifier: str, file_id: str, file_ids: set[str]) -> list[Dependency]:
     if not specifier:
         return []
 
@@ -645,9 +672,8 @@ def _resolve_csharp_dependency(
         if not resolved:
             file_candidate = normalized_candidate + ".cs"
             for fid in file_ids:
-                if (
-                    fid.casefold() == file_candidate
-                    or fid.casefold().endswith("/" + file_candidate)
+                if fid.casefold() == file_candidate or fid.casefold().endswith(
+                    "/" + file_candidate
                 ):
                     resolved.append(_make_file_dependency(fid))
 

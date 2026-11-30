@@ -13,6 +13,7 @@ from archmap.cli import server as cli_server
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
+
 class StubState:
     def __init__(self, path: Path) -> None:
         self.path = path.resolve()
@@ -46,6 +47,7 @@ def post_json(url: str, payload: dict) -> tuple[int, dict | None]:
 
 
 # ── /api/advise endpoint tests ────────────────────────────────────────────────
+
 
 def _mock_ollama_response() -> MagicMock:
     data = {

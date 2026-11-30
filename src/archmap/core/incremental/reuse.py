@@ -32,9 +32,7 @@ def analysis_input_key(parsed: ParsedProject, config: Mapping[str, Any]) -> str:
         }
         for entry in sorted(parsed["parsedFiles"], key=lambda item: item["id"])
     ]
-    diagnostics = {
-        k: v for k, v in (parsed.get("diagnostics") or {}).items() if k != "timingsMs"
-    }
+    diagnostics = {k: v for k, v in (parsed.get("diagnostics") or {}).items() if k != "timingsMs"}
     blob = json.dumps(
         {
             "files": files,

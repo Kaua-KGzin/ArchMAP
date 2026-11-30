@@ -244,9 +244,7 @@ def test_new_resolver_config_misses_fast_path(tmp_path: Path) -> None:
     # A tsconfig.json that did not exist was looked up too: creating it counts.
     (tmp_path / "src" / "lib").mkdir(parents=True)
     (tmp_path / "src" / "lib" / "run.ts").write_text("export const run = 1;\n", encoding="utf-8")
-    (tmp_path / "src" / "main.ts").write_text(
-        "import { run } from '@lib/run';\n", encoding="utf-8"
-    )
+    (tmp_path / "src" / "main.ts").write_text("import { run } from '@lib/run';\n", encoding="utf-8")
     first = analyze_project(tmp_path)
     (tmp_path / "tsconfig.json").write_text(
         '{"compilerOptions": {"paths": {"@lib/*": ["src/lib/*"]}}}', encoding="utf-8"

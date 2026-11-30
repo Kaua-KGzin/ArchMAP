@@ -28,6 +28,7 @@ def test_history_evolution(tmp_git_repo):
     assert snapshots[1]["dependencies"] == 1
     assert snapshots[2]["dependencies"] == 2
 
+
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not found")
 def test_history_empty_repo(tmp_git_repo):
     # No commits, just git init

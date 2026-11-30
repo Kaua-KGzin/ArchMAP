@@ -4,6 +4,7 @@ All tests are skipped when tree-sitter dependencies are not installed.
 The suite deliberately covers cases where the regex fallback is known to
 produce false positives or miss imports entirely.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -79,18 +80,13 @@ export * from "./api";
 
 def test_js_multiline_import_not_missed() -> None:
     """Regex patterns can miss multiline imports; tree-sitter handles them."""
-    src = (
-        "import {\n"
-        "  Component,\n"
-        "  Injectable\n"
-        "} from '@angular/core';\n"
-    )
+    src = "import {\n  Component,\n  Injectable\n} from '@angular/core';\n"
     assert "@angular/core" in ts_engine.extract_js_imports(src)
 
 
 def test_js_no_false_positive_from_string_literal() -> None:
     """Regex can match import-like text inside string literals; tree-sitter won't."""
-    src = 'const msg = "import foo from \'bar\'";\n'
+    src = "const msg = \"import foo from 'bar'\";\n"
     result = ts_engine.extract_js_imports(src)
     assert "bar" not in result
     assert result == []
@@ -142,13 +138,7 @@ def test_ts_dynamic_import() -> None:
 
 
 def test_ts_multiline_import() -> None:
-    src = (
-        "import {\n"
-        "  A,\n"
-        "  B,\n"
-        "  C,\n"
-        "} from './multi';\n"
-    )
+    src = "import {\n  A,\n  B,\n  C,\n} from './multi';\n"
     assert "./multi" in ts_engine.extract_ts_imports(src)
 
 
@@ -158,7 +148,7 @@ def test_ts_no_false_positive_from_comment() -> None:
 
 
 def test_ts_no_false_positive_from_string() -> None:
-    src = 'const s = "import { x } from \'inside-string\'";\n'
+    src = "const s = \"import { x } from 'inside-string'\";\n"
     assert "inside-string" not in ts_engine.extract_ts_imports(src)
 
 
@@ -186,11 +176,7 @@ def test_tsx_import_in_component_file() -> None:
 def test_jsparser_uses_tree_sitter_for_multiline() -> None:
     from archmap.core.parser.js_parser import JSParser
 
-    src = (
-        "import {\n"
-        "  deeplyNested,\n"
-        "} from './deep';\n"
-    )
+    src = "import {\n  deeplyNested,\n} from './deep';\n"
     result = JSParser().parse(src)
     assert "./deep" in result
 
@@ -198,11 +184,7 @@ def test_jsparser_uses_tree_sitter_for_multiline() -> None:
 def test_tsparser_uses_tree_sitter_for_multiline() -> None:
     from archmap.core.parser.ts_parser import TSParser
 
-    src = (
-        "import type {\n"
-        "  MyType,\n"
-        "} from './types';\n"
-    )
+    src = "import type {\n  MyType,\n} from './types';\n"
     result = TSParser().parse(src)
     assert "./types" in result
 
@@ -211,10 +193,7 @@ def test_tsparser_tree_sitter_plus_triple_slash() -> None:
     """tree-sitter handles imports; triple-slash refs are still extracted via regex."""
     from archmap.core.parser.ts_parser import TSParser
 
-    src = (
-        '/// <reference path="./globals.d.ts" />\n'
-        "import { x } from './x';\n"
-    )
+    src = "/// <reference path=\"./globals.d.ts\" />\nimport { x } from './x';\n"
     result = TSParser().parse(src)
     assert "./globals.d.ts" in result
     assert "./x" in result

@@ -12,9 +12,7 @@ def trace_reachability(
     max_depth: int | None = None,
 ) -> dict:
     file_nodes = {
-        node["id"]: node
-        for node in report.get("nodes", [])
-        if node.get("type") == "file"
+        node["id"]: node for node in report.get("nodes", []) if node.get("type") == "file"
     }
 
     outgoing: dict[str, set[str]] = {fid: set() for fid in file_nodes}

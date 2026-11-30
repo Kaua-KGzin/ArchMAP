@@ -56,16 +56,23 @@ def test_generate_project_is_deterministic(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     generate_project(a, 50, shape="layered", seed=1)
     generate_project(b, 50, shape="layered", seed=1)
-    assert sorted(p.read_text() for p in a.rglob("*.py")) == sorted(p.read_text() for p in b.rglob("*.py"))
+    assert sorted(p.read_text() for p in a.rglob("*.py")) == sorted(
+        p.read_text() for p in b.rglob("*.py")
+    )
+
 
 def test_layered_shape_has_no_cycles(tmp_path):
     generate_project(tmp_path, 200, shape="layered")
     assert analyze_project(tmp_path, use_cache=False)["cycles"] == []
 
+
 def test_typescript_generator_resolves_imports(tmp_path):
     generate_project(tmp_path, 100, language="typescript", shape="hub")
     report = analyze_project(tmp_path, use_cache=False)
-    assert report["metrics"]["analysisQuality"]["resolutionRate"] >= 0.99   # use the real key name in quality.py
+    assert (
+        report["metrics"]["analysisQuality"]["resolutionRate"] >= 0.99
+    )  # use the real key name in quality.py
+
 
 def test_stage_timings_present(tmp_path):
     generate_project(tmp_path, 30)
@@ -97,24 +104,33 @@ Algorithm (the signature doesn't determine it): build the reverse graph (target 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-def test_matches_bfs_on_random_graphs():          # 30 random graphs, 1-60 nodes, with cycles and packages
+def test_matches_bfs_on_random_graphs():  # 30 random graphs, 1-60 nodes, with cycles and packages
     for seed in range(30):
         ids, edges = random_graph(seed)
         fast = calculate_all_impacts(ids, edges, list_cap=10_000)
         for n in ids:
             assert fast[n] == calculate_impact(n, edges)
 
-def test_cap_boundary():                          # star(n): "hub" plus n files that each import it
+
+def test_cap_boundary():  # star(n): "hub" plus n files that each import it
     assert "impactedFilesTruncated" not in calculate_all_impacts(*star(200))["hub"]
     r = calculate_all_impacts(*star(201))["hub"]
-    assert r["impactCount"] == 201 and len(r["impactedFiles"]) == 200 and r["impactedFilesTruncated"] is True
+    assert (
+        r["impactCount"] == 201
+        and len(r["impactedFiles"]) == 200
+        and r["impactedFilesTruncated"] is True
+    )
 
-def test_package_node_capped(): ...               # 'pkg:redis' with 250 importing files → truncated, count 250
+
+def test_package_node_capped(): ...  # 'pkg:redis' with 250 importing files → truncated, count 250
+
 
 def test_worst_case_cycle_is_fast(tmp_path):
     generate_project(tmp_path, 5000, shape="cycle")
-    t = analyze_project(tmp_path, use_cache=False)["metrics"]["analysisQuality"]["timingsMs"]["impact"]
-    assert t < 3000                                 # today ≈ 20 000 ms on the dev machine
+    t = analyze_project(tmp_path, use_cache=False)["metrics"]["analysisQuality"]["timingsMs"][
+        "impact"
+    ]
+    assert t < 3000  # today ≈ 20 000 ms on the dev machine
 ```
 
 - [ ] **Step 2: Run, expect FAIL** (`ImportError: calculate_all_impacts`).

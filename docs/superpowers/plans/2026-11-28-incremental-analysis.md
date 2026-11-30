@@ -142,7 +142,7 @@
   - `ParsedProject["incremental"]: IncrementalStats`, present only when an index was passed:
     ```python
     class IncrementalStats(TypedDict):
-        filesTotal: int   # source + test files considered
+        filesTotal: int  # source + test files considered
         filesRead: int
         filesParsed: int  # parser.parse actually called
     ```

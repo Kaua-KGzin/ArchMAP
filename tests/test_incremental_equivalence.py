@@ -84,7 +84,8 @@ PYTHON = Lang(
     body_edit=("pkg/core.py", "def run():\n    return 42\n"),
     add_import=("pkg/util.py", "from pkg import core\n\ndef helper():\n    return core.run()\n"),
     remove_import=(
-        "pkg/service.py", "from pkg import core\n\ndef serve():\n    return core.run()\n"
+        "pkg/service.py",
+        "from pkg import core\n\ndef serve():\n    return core.run()\n",
     ),
     missing_file=("pkg/missing.py", "VALUE = 1\n"),
     delete="pkg/util.py",
@@ -164,7 +165,8 @@ GO = Lang(
     delete="util/util.go",
     rename=("util/util.go", "util/helpers.go"),
     syntax_error=(
-        "core/run.go", 'package core\n\nimport (\n\t"example.com/app/util"\n\nfunc {{{\n'
+        "core/run.go",
+        'package core\n\nimport (\n\t"example.com/app/util"\n\nfunc {{{\n',
     ),
     test_file=("tests/service_test.go", 'package tests\n\nimport "example.com/app/service"\n'),
     existing_test="tests/core_test.go",

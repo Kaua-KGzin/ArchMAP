@@ -37,7 +37,7 @@ def analyze_sources(
     """
     functions: list[Function] = []
     for file in sorted(sources):
-        suffix = file[file.rfind("."):].lower() if "." in file else ""
+        suffix = file[file.rfind(".") :].lower() if "." in file else ""
         if suffix in SUPPORTED_EXTENSIONS:
             functions.extend(lower_file(file, sources[file]))
     scope = neighbours or (lambda _file: set())

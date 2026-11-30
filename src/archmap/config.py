@@ -167,8 +167,7 @@ def _read_config_payload(
 ) -> str | None:
     if virtual_files is not None:
         normalized_files = {
-            normalize_file_id(path): content
-            for path, content in virtual_files.items()
+            normalize_file_id(path): content for path, content in virtual_files.items()
         }
         for filename in CONFIG_FILENAMES:
             payload = normalized_files.get(filename)

@@ -146,7 +146,5 @@ def test_every_tool_that_runs_an_analysis_is_budgeted() -> None:
     import inspect
 
     source = inspect.getsource(mcp_server)
-    callers = {
-        t["name"] for t in mcp_server._TOOLS if f"_tool_{t['name']}" in source
-    }
+    callers = {t["name"] for t in mcp_server._TOOLS if f"_tool_{t['name']}" in source}
     assert mcp_server._ANALYSIS_TOOLS <= callers

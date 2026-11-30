@@ -157,8 +157,7 @@ def test_run_netscan_prints_risk_details_and_scripts(monkeypatch, capsys) -> Non
     assert "server: nginx/1.18.0" in out
     assert "title: Welcome" in out
     assert (
-        "Summary: 1 host(s) up, 2 open port(s) total, 1 high/critical-risk port(s) flagged."
-        in out
+        "Summary: 1 host(s) up, 2 open port(s) total, 1 high/critical-risk port(s) flagged." in out
     )
 
 
@@ -235,9 +234,7 @@ def test_run_netscan_snapshot_flag_persists_the_scan(monkeypatch, tmp_path, caps
     report = {"target": "10.0.0.1", "engine": "python", "hosts": [], "durationSeconds": 0.0}
     monkeypatch.setattr(cli_commands, "_scan_network", lambda target, **kwargs: report)
 
-    exit_code = cli_commands.run_netscan(
-        _base_args(path=str(tmp_path), snapshot=True, json=True)
-    )
+    exit_code = cli_commands.run_netscan(_base_args(path=str(tmp_path), snapshot=True, json=True))
 
     assert exit_code == 0
     stored = list((tmp_path / ".archmap" / "network").glob("*.json"))

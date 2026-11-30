@@ -11,8 +11,14 @@ def test_stage_timings_present(tmp_path):
     generate_project(tmp_path, 30)
     t = analyze_project(tmp_path, use_cache=False)["metrics"]["analysisQuality"]["timingsMs"]
     assert {
-        "discover", "parse", "cycles", "impact", "risk",
-        "testMapping", "centrality", "findings",
+        "discover",
+        "parse",
+        "cycles",
+        "impact",
+        "risk",
+        "testMapping",
+        "centrality",
+        "findings",
     } <= t.keys()
 
 

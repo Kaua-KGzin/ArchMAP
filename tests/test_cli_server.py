@@ -259,8 +259,7 @@ def test_build_http_handler_open_project_reports_picker_failure(tmp_path) -> Non
     state = StubState(tmp_path / "project")
     handler = cli_server.build_http_handler(state, static_dir)
     message = (
-        "Native folder picker unavailable in this environment. "
-        "Enter the project path manually."
+        "Native folder picker unavailable in this environment. Enter the project path manually."
     )
     handler._pick_directory = lambda self: (
         None,
@@ -510,6 +509,7 @@ def test_build_http_handler_security_headers_present(tmp_path) -> None:
 
     with run_handler_server(handler) as base_url:
         import urllib.request
+
         with urllib.request.urlopen(f"{base_url}/api/graph") as response:
             headers = dict(response.headers)
 

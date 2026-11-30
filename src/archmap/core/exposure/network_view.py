@@ -89,9 +89,7 @@ def build_network_view(
 
     report = latest["report"]
     diff = diff_network_snapshots(previous, latest) if previous is not None else None
-    opened = {
-        (o["host"], o["port"], o["protocol"]) for o in (diff or {}).get("portsOpened", [])
-    }
+    opened = {(o["host"], o["port"], o["protocol"]) for o in (diff or {}).get("portsOpened", [])}
     ids = _finding_ids(report)
 
     ports: list[dict[str, Any]] = []

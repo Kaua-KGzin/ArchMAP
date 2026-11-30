@@ -89,9 +89,7 @@ def test_commands_catalog(capsys: pytest.CaptureFixture[str]) -> None:
     assert fail_on["choices"] == ["info", "low", "medium", "high", "critical"]
 
 
-def test_text_renderers_for_each_format(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_text_renderers_for_each_format(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     import sqlite3
     import zipfile
 

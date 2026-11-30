@@ -1,4 +1,5 @@
 """Regression tests for the v1.0.1 correctness, performance and security fixes."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -23,13 +24,13 @@ def _deps(result: dict, file_id: str) -> set[str]:
 def test_tsconfig_paths_alias_resolves_to_internal_file() -> None:
     files = {
         "tsconfig.json": (
-            '{\n'
-            '  // path aliases\n'
+            "{\n"
+            "  // path aliases\n"
             '  "compilerOptions": {\n'
             '    "baseUrl": ".",\n'
             '    "paths": { "@app/*": ["src/*"] },\n'
-            '  }\n'
-            '}\n'
+            "  }\n"
+            "}\n"
         ),
         "src/app.ts": 'import { thing } from "@app/utils/helper";\n',
         "src/utils/helper.ts": "export const thing = 1;\n",
@@ -107,9 +108,7 @@ def test_impact_risk_levels() -> None:
 
 def test_tsconfig_exact_alias_without_wildcard() -> None:
     files = {
-        "tsconfig.json": (
-            '{"compilerOptions": {"paths": {"@config": ["src/config/index.ts"]}}}'
-        ),
+        "tsconfig.json": ('{"compilerOptions": {"paths": {"@config": ["src/config/index.ts"]}}}'),
         "src/main.ts": 'import cfg from "@config";\n',
         "src/config/index.ts": "export default {};\n",
     }

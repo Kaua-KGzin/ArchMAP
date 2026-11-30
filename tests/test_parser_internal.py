@@ -157,8 +157,6 @@ def test_resolve_python_dependency():
     assert res == [{"id": "pkg:fastapi", "label": "fastapi", "type": "package"}]
 
 
-
-
 def test_resolve_rust_dependency():
     file_ids = {"src/main.rs", "src/core/mod.rs", "src/utils.rs"}
 

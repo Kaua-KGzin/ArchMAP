@@ -183,9 +183,7 @@ _EXPOSE_REPORT = {
 
 def test_digest_without_a_snapshot_is_unchanged() -> None:
     assert "## Network exposure" not in generate_memory_digest(_HEALTHY_REPORT)
-    assert generate_memory_digest(_HEALTHY_REPORT) == generate_memory_digest(
-        _HEALTHY_REPORT, None
-    )
+    assert generate_memory_digest(_HEALTHY_REPORT) == generate_memory_digest(_HEALTHY_REPORT, None)
 
 
 def test_digest_renders_the_network_section_from_a_snapshot() -> None:
@@ -239,8 +237,7 @@ def test_digest_network_section_caps_long_lists() -> None:
     report = {
         "target": "10.0.0.0/24",
         "findings": [
-            _finding(6000 + i, "redis", severity="high", host=f"10.0.0.{i}")
-            for i in range(15)
+            _finding(6000 + i, "redis", severity="high", host=f"10.0.0.{i}") for i in range(15)
         ],
         "driftViolations": [{**_DRIFT, "rule": f"rule-{i}"} for i in range(15)],
     }

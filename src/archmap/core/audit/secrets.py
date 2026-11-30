@@ -150,11 +150,35 @@ _PLACEHOLDERS = re.compile(
 
 
 # Dev/CI defaults that appear in every `.env.example` and docker-compose file.
-_PLACEHOLDER_PASSWORDS = frozenset({
-    "pass", "password", "passwd", "pwd", "secret", "changeme", "change_me", "example",
-    "test", "testing", "dummy", "user", "username", "postgres", "root", "admin",
-    "guest", "mysql", "redis", "mongo", "sa", "dev", "local", "xxx", "placeholder",
-})
+_PLACEHOLDER_PASSWORDS = frozenset(
+    {
+        "pass",
+        "password",
+        "passwd",
+        "pwd",
+        "secret",
+        "changeme",
+        "change_me",
+        "example",
+        "test",
+        "testing",
+        "dummy",
+        "user",
+        "username",
+        "postgres",
+        "root",
+        "admin",
+        "guest",
+        "mysql",
+        "redis",
+        "mongo",
+        "sa",
+        "dev",
+        "local",
+        "xxx",
+        "placeholder",
+    }
+)
 _URL_CREDENTIALS = re.compile(r"://([^\s:/@]+):([^\s:/@]+)@([^\s/:?#]+)")
 
 
@@ -225,14 +249,16 @@ def scan_text(text: str, max_matches: int = 200) -> list[SecretMatch]:
             if rule["id"] == "url-credentials" and _placeholder_url_credentials(value):
                 continue
             seen.add(key)
-            matches.append({
-                "rule": rule["id"],
-                "name": rule["name"],
-                "severity": rule["severity"],
-                "confidence": rule["confidence"],
-                "redacted": redact(value),
-                "line": _line_of(found.start()),
-            })
+            matches.append(
+                {
+                    "rule": rule["id"],
+                    "name": rule["name"],
+                    "severity": rule["severity"],
+                    "confidence": rule["confidence"],
+                    "redacted": redact(value),
+                    "line": _line_of(found.start()),
+                }
+            )
             if len(matches) >= max_matches:
                 return matches
 
@@ -240,14 +266,16 @@ def scan_text(text: str, max_matches: int = 200) -> list[SecretMatch]:
         value = found.group(1)
         if _PLACEHOLDERS.match(value) or string_entropy(value) < 3.0:
             continue
-        matches.append({
-            "rule": "hardcoded-credential",
-            "name": "Hardcoded credential assignment",
-            "severity": "medium",
-            "confidence": round(min(0.8, 0.4 + string_entropy(value) / 10), 2),
-            "redacted": redact(value),
-            "line": _line_of(found.start()),
-        })
+        matches.append(
+            {
+                "rule": "hardcoded-credential",
+                "name": "Hardcoded credential assignment",
+                "severity": "medium",
+                "confidence": round(min(0.8, 0.4 + string_entropy(value) / 10), 2),
+                "redacted": redact(value),
+                "line": _line_of(found.start()),
+            }
+        )
         if len(matches) >= max_matches:
             break
     return matches

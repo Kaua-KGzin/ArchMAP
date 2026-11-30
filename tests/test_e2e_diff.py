@@ -39,8 +39,19 @@ def test_snapshot_round_trip_on_sample_project(tmp_path, capsys):
     snap_a = tmp_path / "a.json"
     snap_b = tmp_path / "b.json"
     for snap in (snap_a, snap_b):
-        code = main(["analyze", str(sample), "--format", "both", "--out", str(snap),
-                     "--out-mermaid", str(tmp_path / "g.mmd"), "--quiet"])
+        code = main(
+            [
+                "analyze",
+                str(sample),
+                "--format",
+                "both",
+                "--out",
+                str(snap),
+                "--out-mermaid",
+                str(tmp_path / "g.mmd"),
+                "--quiet",
+            ]
+        )
         assert code == 0
     capsys.readouterr()
 
@@ -59,8 +70,7 @@ def _two_snapshots(tmp_path):
     paths = []
     for name in ("base.json", "head.json"):
         out = tmp_path / name
-        assert main(["analyze", str(sample), "--format", "json", "--out", str(out),
-                     "--quiet"]) == 0
+        assert main(["analyze", str(sample), "--format", "json", "--out", str(out), "--quiet"]) == 0
         paths.append(str(out))
     return paths
 
@@ -72,8 +82,19 @@ def test_cli_diff_markdown_to_file(tmp_path, capsys):
     base, head = _two_snapshots(tmp_path)
     capsys.readouterr()
     report = tmp_path / "report.md"
-    code = main(["diff", "--snapshot-a", base, "--snapshot-b", head,
-                 "--format", "markdown", "--out", str(report)])
+    code = main(
+        [
+            "diff",
+            "--snapshot-a",
+            base,
+            "--snapshot-b",
+            head,
+            "--format",
+            "markdown",
+            "--out",
+            str(report),
+        ]
+    )
     assert code == 0
     text = report.read_text(encoding="utf-8")
     assert text.startswith(PR_REPORT_MARKER)
@@ -100,6 +121,20 @@ def test_cli_diff_format_json_to_file(tmp_path, capsys):
 
     base, head = _two_snapshots(tmp_path)
     out = tmp_path / "d.json"
-    assert main(["diff", "--snapshot-a", base, "--snapshot-b", head,
-                 "--format", "json", "--out", str(out)]) == 0
+    assert (
+        main(
+            [
+                "diff",
+                "--snapshot-a",
+                base,
+                "--snapshot-b",
+                head,
+                "--format",
+                "json",
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
     assert json.loads(out.read_text(encoding="utf-8"))["findings"]["unchanged"] >= 0

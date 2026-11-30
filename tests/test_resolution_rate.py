@@ -8,6 +8,7 @@ from archmap.core.parser import parse_project
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
+
 def _analyze(virtual: dict[str, str]) -> dict:
     parsed = parse_project(".", virtual_files=virtual)
     graph = build_graph(parsed)
@@ -30,6 +31,7 @@ def _make_gate_args(**kwargs) -> argparse.Namespace:
 
 
 # ── resolution rate metric ────────────────────────────────────────────────────
+
 
 def test_resolution_rate_in_metrics():
     report = _analyze({"a.py": "import b\n", "b.py": ""})
@@ -80,8 +82,10 @@ def test_import_stats_propagate_through_graph_builder():
 
 # ── --min-resolution-rate quality gate ───────────────────────────────────────
 
+
 def test_gate_passes_when_above_threshold():
     from archmap.cli.reporting import evaluate_quality_gates
+
     report = _analyze({"a.py": "import b\n", "b.py": ""})
     args = _make_gate_args(min_resolution_rate=70)
     assert evaluate_quality_gates(report, args) == []
@@ -89,6 +93,7 @@ def test_gate_passes_when_above_threshold():
 
 def test_gate_passes_when_threshold_is_none():
     from archmap.cli.reporting import evaluate_quality_gates
+
     report = _analyze({"a.py": "import requests\n"})
     args = _make_gate_args(min_resolution_rate=None)
     assert evaluate_quality_gates(report, args) == []
@@ -96,6 +101,7 @@ def test_gate_passes_when_threshold_is_none():
 
 def test_gate_message_contains_resolution_rate():
     from archmap.cli.reporting import evaluate_quality_gates
+
     # Build a report with known rate and force the threshold above it
     report = _analyze({"a.py": "import b\n", "b.py": ""})
     # Override rate to simulate low resolution
@@ -110,6 +116,7 @@ def test_gate_message_contains_resolution_rate():
 
 def test_gate_does_not_trigger_at_exact_threshold():
     from archmap.cli.reporting import evaluate_quality_gates
+
     report = _analyze({"a.py": ""})
     report["metrics"]["resolutionRate"] = 0.70
     args = _make_gate_args(min_resolution_rate=70)

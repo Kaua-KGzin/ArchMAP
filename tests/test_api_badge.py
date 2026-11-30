@@ -11,6 +11,7 @@ from archmap.cli.server import _build_badge_svg
 
 # ── helpers ─────────────────────────────────────────────────────────────────
 
+
 class StubState:
     def __init__(self, path: Path, report: dict | None = None) -> None:
         self.path = path.resolve()
@@ -38,6 +39,7 @@ def _make_report(score: int, grade: str) -> dict:
 
 
 # ── _build_badge_svg unit tests ──────────────────────────────────────────────
+
 
 def test_badge_svg_contains_score_and_grade():
     svg = _build_badge_svg(70, "C").decode()
@@ -88,6 +90,7 @@ def test_badge_svg_escapes_xml_in_grade():
 
 
 # ── /api/badge endpoint tests ────────────────────────────────────────────────
+
 
 def test_badge_endpoint_returns_svg(tmp_path):
     state = StubState(tmp_path, _make_report(70, "C"))

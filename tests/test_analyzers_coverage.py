@@ -1,10 +1,12 @@
 """Tests for human_analyzer and project_explainer coverage."""
+
 from __future__ import annotations
 
 from archmap.core.analyzer.human_analyzer import analyze_human
 from archmap.core.analyzer.project_explainer import explain_project
 
 # --- human_analyzer ---
+
 
 def test_analyze_human_ok() -> None:
     report = {
@@ -123,6 +125,7 @@ def test_analyze_human_with_explosions() -> None:
 
 
 # --- project_explainer ---
+
 
 def test_explain_project_api_layered() -> None:
     nodes = [

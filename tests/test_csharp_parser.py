@@ -35,10 +35,7 @@ def test_csharp_resolution_links_only_referenced_types() -> None:
     # A `using` makes the namespace visible; only types actually used become
     # edges. Linking every file of the namespace produced phantom cliques.
     virtual_files = {
-        "src/MyApp.App/Program.cs": (
-            "using MyApp.Core.Services;\n"
-            "var svc = new UserService();\n"
-        ),
+        "src/MyApp.App/Program.cs": ("using MyApp.Core.Services;\nvar svc = new UserService();\n"),
         "src/MyApp.Core/Services/UserService.cs": (
             "namespace MyApp.Core.Services;\npublic class UserService {}\n"
         ),
@@ -52,9 +49,7 @@ def test_csharp_resolution_links_only_referenced_types() -> None:
     parsed = {f["id"]: f for f in result["parsedFiles"]}
 
     program = parsed["src/MyApp.App/Program.cs"]
-    assert {d["id"] for d in program["dependencies"]} == {
-        "src/MyApp.Core/Services/UserService.cs"
-    }
+    assert {d["id"] for d in program["dependencies"]} == {"src/MyApp.Core/Services/UserService.cs"}
     assert program["unresolvedImports"] == []
 
 
@@ -79,15 +74,12 @@ def test_csharp_same_namespace_needs_no_using() -> None:
         "Domain/Unrelated.cs": "namespace Shop.Domain;\npublic class Unrelated {}\n",
         # Parent namespaces are visible from child namespaces.
         "Domain/Pricing/Calc.cs": (
-            "namespace Shop.Domain.Pricing;\n"
-            "public class Calc { decimal Total(Sale s) => 0; }\n"
+            "namespace Shop.Domain.Pricing;\npublic class Calc { decimal Total(Sale s) => 0; }\n"
         ),
     }
     parsed = {f["id"]: f for f in parse_project(".", virtual_files=virtual_files)["parsedFiles"]}
     assert {d["id"] for d in parsed["Domain/Sale.cs"]["dependencies"]} == {"Domain/SaleItem.cs"}
-    assert {d["id"] for d in parsed["Domain/Pricing/Calc.cs"]["dependencies"]} == {
-        "Domain/Sale.cs"
-    }
+    assert {d["id"] for d in parsed["Domain/Pricing/Calc.cs"]["dependencies"]} == {"Domain/Sale.cs"}
 
 
 def test_csharp_ignores_partials_nested_types_and_enum_members() -> None:
@@ -102,9 +94,7 @@ def test_csharp_ignores_partials_nested_types_and_enum_members() -> None:
             "namespace Db.Tests;\npublic class AuthTests {\n"
             "  private sealed record LoginBody(string Token);\n}\n"
         ),
-        "Tests/Factory.cs": (
-            "namespace Db.Tests;\npublic class Factory { object LoginBody; }\n"
-        ),
+        "Tests/Factory.cs": ("namespace Db.Tests;\npublic class Factory { object LoginBody; }\n"),
         # Enum members that share an entity's name are not references.
         "Domain/Enums.cs": "namespace Db.Domain;\npublic enum Kind { Sale, Refund }\n",
         "Domain/Sale.cs": "namespace Db.Domain;\npublic class Sale { Kind K; }\n",

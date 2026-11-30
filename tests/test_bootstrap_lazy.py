@@ -39,5 +39,6 @@ class TestBootstrapLazy(unittest.TestCase):
         self.assertEqual(len(results), 20)
         self.assertTrue(all(results), "At least one bootstrap worker failed")
 
+
 if __name__ == "__main__":
     unittest.main()

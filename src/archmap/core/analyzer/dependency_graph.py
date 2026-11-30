@@ -158,12 +158,14 @@ def analyze_graph(
         "risks": risks,
         "architecture": architecture,
         "findings": findings,
-        "insights": analyze_human({
-            "metrics": metrics,
-            "architecture": architecture,
-            "cycles": cycles,
-            "risks": risks,
-        }),
+        "insights": analyze_human(
+            {
+                "metrics": metrics,
+                "architecture": architecture,
+                "cycles": cycles,
+                "risks": risks,
+            }
+        ),
         "explanation": explain_project(nodes, edges),
     }
 

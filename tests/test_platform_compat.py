@@ -15,6 +15,7 @@ from archmap.cli.server import (
 # _is_termux
 # ---------------------------------------------------------------------------
 
+
 def test_is_termux_via_env_var(monkeypatch):
     monkeypatch.setenv("TERMUX_VERSION", "0.118")
     assert _is_termux() is True
@@ -51,6 +52,7 @@ def test_is_not_termux_with_normal_prefix(monkeypatch):
 # _has_display
 # ---------------------------------------------------------------------------
 
+
 def test_has_display_with_x11(monkeypatch):
     monkeypatch.setenv("DISPLAY", ":0")
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
@@ -72,6 +74,7 @@ def test_no_display_headless(monkeypatch):
 # ---------------------------------------------------------------------------
 # can_open_browser
 # ---------------------------------------------------------------------------
+
 
 def test_can_open_browser_localhost(monkeypatch):
     monkeypatch.delenv("TERMUX_VERSION", raising=False)
@@ -109,6 +112,7 @@ def test_cannot_open_browser_external_host(monkeypatch):
 # ---------------------------------------------------------------------------
 # _open_local_path
 # ---------------------------------------------------------------------------
+
 
 def test_open_local_path_termux_calls_termux_open(monkeypatch, tmp_path):
     monkeypatch.setenv("TERMUX_VERSION", "0.118")
@@ -186,6 +190,7 @@ def test_open_local_path_linux_handles_missing_xdg_open(monkeypatch, tmp_path):
 # ---------------------------------------------------------------------------
 # _pick_directory — headless graceful fallback
 # ---------------------------------------------------------------------------
+
 
 def test_pick_directory_falls_back_on_import_error():
 

@@ -1,4 +1,5 @@
 """Tests for server.py - covering HTTP handler paths, state, and helpers."""
+
 from __future__ import annotations
 
 import sys
@@ -184,6 +185,7 @@ def test_open_local_path_windows(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(sys, "platform", "win32")
 
     import archmap.cli.server as server_mod
+
     monkeypatch.setattr(server_mod.os, "startfile", lambda path: opened.append(path), raising=False)
 
     _open_local_path(target)
@@ -198,6 +200,7 @@ def test_open_local_path_darwin(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(sys, "platform", "darwin")
 
     import archmap.cli.server as server_mod
+
     monkeypatch.setattr(
         server_mod.subprocess,
         "Popen",
@@ -216,6 +219,7 @@ def test_open_local_path_linux(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
 
     import archmap.cli.server as server_mod
+
     monkeypatch.setattr(
         server_mod.subprocess,
         "Popen",

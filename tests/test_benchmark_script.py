@@ -52,10 +52,14 @@ def test_markdown_table_comes_from_the_baseline_file(tmp_path):
     bench = _load()
     payload = {
         "rows": [
-            {"files": 1000, "language": "python", "shape": "cycle",
-             "seconds": 1.234, "peakMb": 8.1},
-            {"files": 5000, "language": "python", "shape": "cycle",
-             "seconds": 3.0, "peakMb": None},
+            {
+                "files": 1000,
+                "language": "python",
+                "shape": "cycle",
+                "seconds": 1.234,
+                "peakMb": 8.1,
+            },
+            {"files": 5000, "language": "python", "shape": "cycle", "seconds": 3.0, "peakMb": None},
         ]
     }
     table = bench.render_markdown(payload)
@@ -80,11 +84,21 @@ def test_performance_page_table_matches_baseline():
 
 
 def _row(files, seconds, runner=None, platform_name="Linux-6.1", **extra):
-    row = {"files": files, "language": "python", "shape": "layered",
-           "seconds": seconds, "peakMb": None, **extra}
+    row = {
+        "files": files,
+        "language": "python",
+        "shape": "layered",
+        "seconds": seconds,
+        "peakMb": None,
+        **extra,
+    }
     if runner is not None:
-        row["machine"] = {"python": "3.13.1", "platform": platform_name,
-                          "cpuCount": 4, "runner": runner}
+        row["machine"] = {
+            "python": "3.13.1",
+            "platform": platform_name,
+            "cpuCount": 4,
+            "runner": runner,
+        }
     return row
 
 
@@ -95,8 +109,12 @@ def test_markdown_option_renders_tables_per_runner(tmp_path, capsys):
     payload = {
         "rows": [
             _row(1000, 1.0),  # no per-row machine: inherits the top level
-            _row(1000, 2.0, runner="github-ubuntu-latest",
-                 repeatSeconds={"cached": 0.1, "bodyEdit": 0.3, "importEdit": 0.5}),
+            _row(
+                1000,
+                2.0,
+                runner="github-ubuntu-latest",
+                repeatSeconds={"cached": 0.1, "bodyEdit": 0.3, "importEdit": 0.5},
+            ),
             _row(1000, 9.0, runner="termux", platform_name="Linux-5.4-aarch64"),
         ],
         "machine": {"python": "3.14.7", "platform": "Windows-11", "cpuCount": 12},
@@ -105,8 +123,10 @@ def test_markdown_option_renders_tables_per_runner(tmp_path, capsys):
     path.write_text(json.dumps(payload), encoding="utf-8")
     bench.main(["--markdown", str(path)])
     out = capsys.readouterr().out
-    blocks = {name: out.index(name) for name in
-              ("**windows-desktop**", "**github-ubuntu-latest**", "**termux**")}
+    blocks = {
+        name: out.index(name)
+        for name in ("**windows-desktop**", "**github-ubuntu-latest**", "**termux**")
+    }
     assert blocks["**windows-desktop**"] < blocks["**github-ubuntu-latest**"] < blocks["**termux**"]
     assert out.count("| Scenario | 1,000 files |") == 3
     windows, rest = out.split("**github-ubuntu-latest**")
@@ -137,8 +157,12 @@ def test_rows_without_machine_inherit_top_level():
         "machine": {"python": "3.14.7", "platform": "Windows-11", "cpuCount": 12},
     }
     first, second = (bench.row_machine(payload, r) for r in payload["rows"])
-    assert first == {"python": "3.14.7", "platform": "Windows-11", "cpuCount": 12,
-                     "runner": "windows-desktop"}
+    assert first == {
+        "python": "3.14.7",
+        "platform": "Windows-11",
+        "cpuCount": 12,
+        "runner": "windows-desktop",
+    }
     assert second["runner"] == "termux" and second["platform"] == "Linux-6.1"
 
 
@@ -153,8 +177,7 @@ def test_incremental_flag_records_repeat_seconds(monkeypatch):
         return report
 
     monkeypatch.setattr(bench, "analyze_project", spy)
-    row = bench.run_size(50, "python", "layered", repeat=1, measure_memory=False,
-                         incremental=True)
+    row = bench.run_size(50, "python", "layered", repeat=1, measure_memory=False, incremental=True)
     repeat = row["repeatSeconds"]
     assert set(repeat) == {"cached", "bodyEdit", "importEdit"}
     assert all(v > 0 for v in repeat.values())

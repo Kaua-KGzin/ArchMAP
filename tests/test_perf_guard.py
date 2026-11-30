@@ -97,8 +97,13 @@ def _rows_baseline(tmp_path: Path, rows: list[dict], top: dict | None = None) ->
 
 
 def _guard_row(seconds: float, runner: str, plat: str) -> dict:
-    return {"files": 5000, "language": "python", "shape": "cycle", "seconds": seconds,
-            "machine": {"platform": plat, "cpuCount": 4, "python": "3.13", "runner": runner}}
+    return {
+        "files": 5000,
+        "language": "python",
+        "shape": "cycle",
+        "seconds": seconds,
+        "machine": {"platform": plat, "cpuCount": 4, "python": "3.13", "runner": runner},
+    }
 
 
 def test_guard_runner_tag_ignores_other_linux_rows(tmp_path, monkeypatch, capsys):
@@ -114,10 +119,13 @@ def test_guard_runner_tag_ignores_other_linux_rows(tmp_path, monkeypatch, capsys
 def test_guard_runner_tag_uses_its_row(tmp_path, monkeypatch, capsys):
     guard = _load()
     _fake(monkeypatch, guard, LINEAR)
-    base = _rows_baseline(tmp_path, [
-        _guard_row(1000.0, "termux", "Linux-5.4"),
-        _guard_row(0.001, "github-ubuntu-latest", "Plan9-1.0"),
-    ])
+    base = _rows_baseline(
+        tmp_path,
+        [
+            _guard_row(1000.0, "termux", "Linux-5.4"),
+            _guard_row(0.001, "github-ubuntu-latest", "Plan9-1.0"),
+        ],
+    )
     code = guard.main(["--baseline", str(base), "--runner", "github-ubuntu-latest"])
     assert code == 1
     assert "baseline 0.001 s" in capsys.readouterr().out

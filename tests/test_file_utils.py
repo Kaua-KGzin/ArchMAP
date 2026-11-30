@@ -78,7 +78,7 @@ def test_discover_source_files_size_limit(tmp_path):
     small.write_text("print('small')")
 
     large = tmp_path / "large.py"
-    large.write_text("print('large')" * 1000) # ~13KB
+    large.write_text("print('large')" * 1000)  # ~13KB
 
     # Limit at 1KB (1024 bytes)
     discovered = discover_source_files(tmp_path, max_file_size_bytes=1024)
