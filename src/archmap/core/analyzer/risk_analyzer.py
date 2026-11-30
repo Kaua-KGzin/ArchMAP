@@ -104,23 +104,9 @@ def detect_architectural_risks(
         file_id = node["id"]
         incoming = int(node.get("incoming", 0))
         outgoing = int(node.get("outgoing", 0))
-
-        score = incoming * 2 + outgoing
-        signals: list[str] = []
-
-        if file_id in cycle_members:
-            score += 10
-            signals.append("circular_dependency")
-        if file_id in god_map:
-            score += 8
-            signals.append("god_module")
-        if file_id in explosion_map:
-            score += 6
-            signals.append("dependency_explosion")
-        if violations_by_file[file_id] > 0:
-            score += violations_by_file[file_id] * 4
-            signals.append(f"layer_violations:{violations_by_file[file_id]}")
-
+        score, signals = _score_file(
+            file_id, incoming, outgoing, cycle_members, god_map, explosion_map, violations_by_file
+        )
         if score <= 0:
             continue
 
@@ -149,6 +135,72 @@ def detect_architectural_risks(
             "dependency_explosion_min_connections": explosion_threshold,
         },
     }
+
+
+def _score_file(
+    file_id: str,
+    incoming: int,
+    outgoing: int,
+    cycle_members: set[str],
+    god_map: set[str],
+    explosion_map: set[str],
+    violations_by_file: dict[str, int],
+) -> tuple[int, list[str]]:
+    score = incoming * 2 + outgoing
+    signals: list[str] = []
+    if file_id in cycle_members:
+        score += 10
+        signals.append("circular_dependency")
+    if file_id in god_map:
+        score += 8
+        signals.append("god_module")
+    if file_id in explosion_map:
+        score += 6
+        signals.append("dependency_explosion")
+    violations = violations_by_file.get(file_id, 0)
+    if violations > 0:
+        score += violations * 4
+        signals.append(f"layer_violations:{violations}")
+    return score, signals
+
+
+def file_risk_scores(report: dict) -> dict[str, dict]:
+    """``{file: {"riskScore", "signals"}}`` for every non-vendored file of ``report``.
+
+    ``risks.top_risk_files`` keeps only 15 entries, so a file missing from it is
+    not a file with no risk. This rebuilds the score from the complete lists the
+    report stores (cycles, god modules, dependency explosions, layer violations)
+    with the same rules as :func:`detect_architectural_risks`.
+    """
+    risks = report.get("risks") or {}
+    cycle_members = {file_id for cycle in report.get("cycles", []) for file_id in cycle}
+    god_map = {item["file"] for item in risks.get("god_modules", [])}
+    explosion_map = {item["file"] for item in risks.get("dependency_explosions", [])}
+    violations_by_file: dict[str, int] = defaultdict(int)
+    for violation in risks.get("layer_violations", []):
+        violations_by_file[violation["source"]] += 1
+    scores: dict[str, dict] = {}
+    for node in report.get("nodes", []):
+        if node.get("type") != "file" or node.get("vendored"):
+            continue
+        score, signals = _score_file(
+            node["id"],
+            int(node.get("incoming", 0)),
+            int(node.get("outgoing", 0)),
+            cycle_members,
+            god_map,
+            explosion_map,
+            violations_by_file,
+        )
+        scores[node["id"]] = {"riskScore": max(0, score), "signals": signals}
+    # The analyzer's own entries win: identical on a full report, and the only
+    # source when a report was trimmed or built by hand.
+    for item in risks.get("top_risk_files", []):
+        scores[item["file"]] = {
+            "riskScore": int(item.get("riskScore", 0)),
+            "signals": list(item.get("signals", [])),
+        }
+    return scores
 
 
 def _detect_layer(file_id: str, layer_order: dict[str, int] | None = None) -> str | None:
