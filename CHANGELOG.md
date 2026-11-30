@@ -21,6 +21,14 @@ All notable changes to this project are documented in this file.
   first in all five tasks measured on that project (was 12, 1, 43, 4, 3) and
   in four of six on ArchMAP's own source (the other two are second; was
   1, 6, 4, 1, 4, 4).
+- **`archmap audit` reported code sinks in files git ignores.** It is git-aware
+  for secrets (a secret in an uncommitted file is reported as local, at lower
+  severity) but ran code and data-flow checks on every file, so a gitignored
+  build bundle got a medium `CODE` finding and an untracked tooling script a
+  high one. Code and data-flow checks now cover only the files git can commit
+  (tracked, or new and not ignored); secrets are still reported everywhere.
+  On a real 308-file repository the audit went from 18.9 s to 8 s and from 13
+  to 11 findings, both removed findings being false positives.
 ### Changed
 - `archmap diff` and `archmap history` take the repository path positionally,
   like every other command (`archmap history .`, `archmap diff main HEAD .`);
