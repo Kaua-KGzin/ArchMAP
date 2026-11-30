@@ -464,7 +464,10 @@ def build_http_handler(state: ReportState, static_dir: Path) -> type[SimpleHTTPR
             except (TimeoutError, OSError) as exc:
                 self._write_json(
                     HTTPStatus.GATEWAY_TIMEOUT,
-                    {"status": "error", "message": f"LLM request timed out or connection failed: {exc}"},  # noqa: E501
+                    {
+                        "status": "error",
+                        "message": f"LLM request timed out or connection failed: {exc}",
+                    },  # noqa: E501
                 )
                 return
 
@@ -611,8 +614,7 @@ def _describe_directory_picker_error(exc: Exception) -> str:
     exc_name = exc.__class__.__name__
     message = str(exc).strip()
     fallback_message = (
-        "Native folder picker unavailable in this environment. "
-        "Enter the project path manually."
+        "Native folder picker unavailable in this environment. Enter the project path manually."
     )
 
     if exc_name in {"ImportError", "ModuleNotFoundError"}:

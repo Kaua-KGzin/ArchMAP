@@ -1,4 +1,5 @@
 """Parsing hot spots: memoised file ids and one resolve call per import."""
+
 from __future__ import annotations
 
 from collections import Counter
@@ -90,9 +91,9 @@ def test_go_dependencies_stay_deduplicated_in_first_seen_order(tmp_path):
         parser.parse((tmp_path / "main.go").read_text(encoding="utf-8")),
         "main.go",
         file_ids,
-        get_file_content=lambda p: (tmp_path / p).read_text(encoding="utf-8")
-        if (tmp_path / p).is_file()
-        else None,
+        get_file_content=lambda p: (
+            (tmp_path / p).read_text(encoding="utf-8") if (tmp_path / p).is_file() else None
+        ),
     )
     assert main["dependencies"] == whole
     ids = [d["id"] for d in main["dependencies"]]

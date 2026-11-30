@@ -62,9 +62,7 @@ def _parse_http_response(data: bytes) -> tuple[str | None, dict[str, str] | None
     return status_line, (details or None)
 
 
-def _probe_service(
-    ip: str, port: int, timeout: float
-) -> tuple[str | None, dict[str, str] | None]:
+def _probe_service(ip: str, port: int, timeout: float) -> tuple[str | None, dict[str, str] | None]:
     raw_sock = None
     sock = None
     try:

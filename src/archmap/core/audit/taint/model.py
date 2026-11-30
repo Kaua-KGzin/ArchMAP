@@ -49,28 +49,83 @@ class SinkKind:
 SINKS: dict[str, SinkKind] = {
     kind.id: kind
     for kind in (
-        SinkKind("sql", "SQL injection", "CWE-89", "high",
-                 "Pass user input as bound parameters, never inside the SQL text."),
-        SinkKind("command", "OS command injection", "CWE-78", "critical",
-                 "Run the program with an argument list and no shell; allow-list inputs."),
-        SinkKind("code", "Code injection", "CWE-95", "critical",
-                 "Never evaluate user input; map it to an explicit set of operations."),
-        SinkKind("template", "Server-side template injection", "CWE-1336", "critical",
-                 "Render fixed templates and pass user input as context variables."),
-        SinkKind("deserialization", "Unsafe deserialization of user input", "CWE-502", "high",
-                 "Parse untrusted data with a data-only format (JSON) and validate it."),
-        SinkKind("path", "Path traversal", "CWE-22", "high",
-                 "Resolve the path, then verify it stays under an allowed base directory."),
-        SinkKind("ssrf", "Server-side request forgery", "CWE-918", "high",
-                 "Allow-list hosts and paths; never build request URLs from raw input."),
-        SinkKind("xss", "Cross-site scripting", "CWE-79", "medium",
-                 "Encode output for its context or sanitize HTML (DOMPurify) first."),
-        SinkKind("redirect", "Open redirect", "CWE-601", "medium",
-                 "Redirect only to relative paths or an allow-listed set of URLs."),
-        SinkKind("nosql", "NoSQL query injection", "CWE-943", "high",
-                 "Validate the query shape; never pass a request object as the filter."),
-        SinkKind("regex", "Regular expression built from user input (ReDoS)", "CWE-1333",
-                 "medium", "Escape the input or use a fixed pattern with a timeout."),
+        SinkKind(
+            "sql",
+            "SQL injection",
+            "CWE-89",
+            "high",
+            "Pass user input as bound parameters, never inside the SQL text.",
+        ),
+        SinkKind(
+            "command",
+            "OS command injection",
+            "CWE-78",
+            "critical",
+            "Run the program with an argument list and no shell; allow-list inputs.",
+        ),
+        SinkKind(
+            "code",
+            "Code injection",
+            "CWE-95",
+            "critical",
+            "Never evaluate user input; map it to an explicit set of operations.",
+        ),
+        SinkKind(
+            "template",
+            "Server-side template injection",
+            "CWE-1336",
+            "critical",
+            "Render fixed templates and pass user input as context variables.",
+        ),
+        SinkKind(
+            "deserialization",
+            "Unsafe deserialization of user input",
+            "CWE-502",
+            "high",
+            "Parse untrusted data with a data-only format (JSON) and validate it.",
+        ),
+        SinkKind(
+            "path",
+            "Path traversal",
+            "CWE-22",
+            "high",
+            "Resolve the path, then verify it stays under an allowed base directory.",
+        ),
+        SinkKind(
+            "ssrf",
+            "Server-side request forgery",
+            "CWE-918",
+            "high",
+            "Allow-list hosts and paths; never build request URLs from raw input.",
+        ),
+        SinkKind(
+            "xss",
+            "Cross-site scripting",
+            "CWE-79",
+            "medium",
+            "Encode output for its context or sanitize HTML (DOMPurify) first.",
+        ),
+        SinkKind(
+            "redirect",
+            "Open redirect",
+            "CWE-601",
+            "medium",
+            "Redirect only to relative paths or an allow-listed set of URLs.",
+        ),
+        SinkKind(
+            "nosql",
+            "NoSQL query injection",
+            "CWE-943",
+            "high",
+            "Validate the query shape; never pass a request object as the filter.",
+        ),
+        SinkKind(
+            "regex",
+            "Regular expression built from user input (ReDoS)",
+            "CWE-1333",
+            "medium",
+            "Escape the input or use a fixed pattern with a timeout.",
+        ),
     )
 }
 
@@ -181,7 +236,7 @@ def _clip(trace: tuple[str, ...]) -> tuple[str, ...]:
     """Keep the first step (where the input enters) and the most recent ones."""
     if len(trace) <= MAX_TRACE:
         return trace
-    return (trace[0], "...", *trace[-(MAX_TRACE - 2):])
+    return (trace[0], "...", *trace[-(MAX_TRACE - 2) :])
 
 
 def _step(taint: Taint, step: str) -> Taint:
@@ -214,7 +269,8 @@ class Solver:
             label = function.tainted_params.get(index)
             origin = Origin("source", label=label) if label else Origin("param", index)
             step = (
-                f"{function.file}:{function.line} {label.removeprefix(LOCAL_PREFIX)}" if label
+                f"{function.file}:{function.line} {label.removeprefix(LOCAL_PREFIX)}"
+                if label
                 else f"{function.file}:{function.line} parameter `{name}` of {function.name}()"
             )
             env[name] = Taint(frozenset({origin}), (step,))
@@ -259,8 +315,9 @@ class Solver:
             result = _merge(result, env.get(name))
         for label in expr.sources:
             shown = label.removeprefix(LOCAL_PREFIX).removeprefix(BROWSER_PREFIX)
-            result = _merge(result, Taint(frozenset({Origin("source", label=label)}),
-                                          (f"{where} {shown}",)))
+            result = _merge(
+                result, Taint(frozenset({Origin("source", label=label)}), (f"{where} {shown}",))
+            )
         for call in expr.calls:
             result = _merge(result, self._call(function, call, env, where, summary))
         return result

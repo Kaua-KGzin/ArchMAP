@@ -1,4 +1,5 @@
 """Tests for main.py and __main__.py coverage."""
+
 from __future__ import annotations
 
 import importlib
@@ -21,7 +22,15 @@ def test_configure_stdio_runs_without_error() -> None:
 
 def test_resolve_command_handler_known() -> None:
     commands = (
-        "analyze", "serve", "explain", "risk", "improve", "diff", "history", "init", "watch",
+        "analyze",
+        "serve",
+        "explain",
+        "risk",
+        "improve",
+        "diff",
+        "history",
+        "init",
+        "watch",
     )
     for cmd in commands:
         assert _resolve_command_handler(cmd) is not None

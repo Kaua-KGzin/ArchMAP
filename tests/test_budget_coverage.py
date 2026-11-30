@@ -132,9 +132,7 @@ def _fake_diff(base: dict, head: dict) -> dict:
     return {"baseRef": base["ref"], "headRef": head["ref"]}
 
 
-def test_cli_diff_flag_gives_each_ref_half(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_cli_diff_flag_gives_each_ref_half(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     seen: list[Budget | None] = []
     monkeypatch.setattr(cli_commands, "analyze_git_ref", _fake_git_ref(seen))
     monkeypatch.setattr(cli_commands, "diff_reports", _fake_diff)
@@ -218,9 +216,7 @@ def test_mcp_diff_is_an_analysis_tool_with_time_budget_schema() -> None:
     assert "time_budget" in tools["diff_architecture"]["inputSchema"]["properties"]
 
 
-def test_mcp_diff_precedence_and_notices(
-    project: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_mcp_diff_precedence_and_notices(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[Budget | None] = []
     monkeypatch.setattr("archmap.core.analyzer.analyze_git_ref", _budgeted_fake(seen, reduce=False))
     monkeypatch.setattr("archmap.core.analyzer.diff_reports", _fake_diff)
@@ -312,9 +308,7 @@ def test_risk_announces_reductions(project: Path, capsys: pytest.CaptureFixture[
     assert _budget_lines(capsys.readouterr().err)
 
 
-def test_no_budget_means_no_announcement(
-    project: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_no_budget_means_no_announcement(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["explain", str(project), "--json"]) == 0
     assert "[budget]" not in capsys.readouterr().err
 
@@ -361,8 +355,9 @@ def _pkg_report(dependents: int, *, stop: bool) -> dict[str, Any]:
     edges = [{"source": f, "target": "pkg:redis"} for f in files]
     ids = ["pkg:redis", *files]
     impacts = calculate_all_impacts(ids, edges, should_stop=(lambda: True) if stop else None)
-    nodes = [{"id": "pkg:redis", "label": "redis", "type": "package",
-              "impact": impacts["pkg:redis"]}]
+    nodes = [
+        {"id": "pkg:redis", "label": "redis", "type": "package", "impact": impacts["pkg:redis"]}
+    ]
     nodes += [{"id": f, "label": f, "type": "file", "impact": impacts[f]} for f in files]
     return {"nodes": nodes, "edges": edges}
 
@@ -412,12 +407,20 @@ def test_expose_on_pkg_node_returns_full_list_under_reduced_run() -> None:
     report = _pkg_report(250, stop=True)
     netscan = {
         "target": "10.0.0.1",
-        "hosts": [{
-            "ip": "10.0.0.1",
-            "hostname": None,
-            "openPorts": [{"port": 6379, "protocol": "tcp", "service": "redis",
-                           "risk": {"level": "high", "reason": "x"}}],
-        }],
+        "hosts": [
+            {
+                "ip": "10.0.0.1",
+                "hostname": None,
+                "openPorts": [
+                    {
+                        "port": 6379,
+                        "protocol": "tcp",
+                        "service": "redis",
+                        "risk": {"level": "high", "reason": "x"},
+                    }
+                ],
+            }
+        ],
     }
     match = correlate_exposure(netscan, report)["findings"][0]["matchedPackages"][0]
     assert match["impactCount"] == 250

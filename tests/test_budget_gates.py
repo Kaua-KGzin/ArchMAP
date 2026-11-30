@@ -8,8 +8,11 @@ from archmap.config import load_project_config
 
 def _file_node(file_id: str, *, outgoing: int = 0, incoming: int = 0) -> dict:
     return {
-        "id": file_id, "label": file_id, "type": "file",
-        "outgoing": outgoing, "incoming": incoming,
+        "id": file_id,
+        "label": file_id,
+        "type": "file",
+        "outgoing": outgoing,
+        "incoming": incoming,
     }
 
 

@@ -89,9 +89,29 @@ def build_elf(
 
     out = bytearray(total)
     struct.pack_into(
-        "<4sBBBBB7sHHIQQQIHHHHHH", out, 0,
-        b"\x7fELF", 2, 1, 1, 0, 0, b"\x00" * 7,
-        e_type, 0x3E, 1, 0x1000, header_size, shoff, 0, 64, 56, len(phdrs), 64, 5, 1,
+        "<4sBBBBB7sHHIQQQIHHHHHH",
+        out,
+        0,
+        b"\x7fELF",
+        2,
+        1,
+        1,
+        0,
+        0,
+        b"\x00" * 7,
+        e_type,
+        0x3E,
+        1,
+        0x1000,
+        header_size,
+        shoff,
+        0,
+        64,
+        56,
+        len(phdrs),
+        64,
+        5,
+        1,
     )
     for index, (p_type, p_flags) in enumerate(phdrs):
         if p_type == 3:
@@ -103,8 +123,17 @@ def build_elf(
         else:
             offset, size = 0, 0
         struct.pack_into(
-            "<IIQQQQQQ", out, header_size + index * 56,
-            p_type, p_flags, offset, offset, offset, size, size, 8,
+            "<IIQQQQQQ",
+            out,
+            header_size + index * 56,
+            p_type,
+            p_flags,
+            offset,
+            offset,
+            offset,
+            size,
+            size,
+            8,
         )
     for offset, blob in blobs.values():
         out[offset : offset + len(blob)] = blob
@@ -112,8 +141,19 @@ def build_elf(
     def section(index: int, name: str, sh_type: int, key: str, link: int, entsize: int) -> None:
         offset, blob = blobs[key]
         struct.pack_into(
-            "<IIQQQQIIQQ", out, shoff + index * 64,
-            name_offsets[name], sh_type, 2, offset, offset, len(blob), link, 0, 8, entsize,
+            "<IIQQQQIIQQ",
+            out,
+            shoff + index * 64,
+            name_offsets[name],
+            sh_type,
+            2,
+            offset,
+            offset,
+            len(blob),
+            link,
+            0,
+            8,
+            entsize,
         )
 
     section(1, ".shstrtab", 3, "shstrtab", 0, 0)
@@ -149,10 +189,12 @@ def build_pe(
         struct.pack_into("<II", out, opt + 112 + 4 * 8, 0x500, 0x10)
     table = opt + 240
     text_flags = 0x60000020 | (0x80000000 if writable_code else 0)
-    for index, (name, vaddr, raw, flags) in enumerate((
-        (section_names[0], 0x1000, 0x200, text_flags),
-        (section_names[1], 0x2000, 0x400, 0x40000040),
-    )):
+    for index, (name, vaddr, raw, flags) in enumerate(
+        (
+            (section_names[0], 0x1000, 0x200, text_flags),
+            (section_names[1], 0x2000, 0x400, 0x40000040),
+        )
+    ):
         entry = table + index * 40
         out[entry : entry + 8] = name.encode().ljust(8, b"\x00")
         struct.pack_into("<IIII", out, entry + 8, 0x200, vaddr, 0x200, raw)
@@ -169,9 +211,7 @@ def build_pe(
     return bytes(out)
 
 
-def build_macho(
-    *, pie: bool = True, stack_exec: bool = False, cputype: int = 0x01000007
-) -> bytes:
+def build_macho(*, pie: bool = True, stack_exec: bool = False, cputype: int = 0x01000007) -> bytes:
     """Thin 64-bit Mach-O executable: __TEXT segment, libSystem, rpath, LC_MAIN."""
     name = b"/usr/lib/libSystem.B.dylib\x00"
     dylib_size = (24 + len(name) + 7) & ~7

@@ -40,6 +40,10 @@ jobs:
         run: python -m ruff check .
         if: matrix.python-version == '3.13'
 
+      - name: Format
+        run: python -m ruff format --check .
+        if: matrix.python-version == '3.13'
+
       - name: Type check (mypy)
         run: python -m mypy src/archmap/ --ignore-missing-imports --exclude "web-ui"
         if: matrix.python-version == '3.13'

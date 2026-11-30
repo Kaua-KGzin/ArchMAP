@@ -94,7 +94,7 @@ def test_print_helpers_render_terminal_summary(capsys) -> None:
             "ruleViolations": [{"rule": "controller -> repository"}],
             "activeRules": {"forbid": ["controller -> repository"], "allow": []},
             "health": {"score": 72, "grade": "C"},
-        }
+        },
     }
 
     reporting.print_summary(report)
@@ -215,9 +215,7 @@ def test_print_helpers_skip_empty_sections(capsys) -> None:
     reporting.print_top_complexity(report, 5)
     reporting.print_top_risks(report, 0)
     reporting.print_top_risks(report, 5)
-    reporting.print_export_summary(
-        {"jsonPath": None, "mermaidPath": None, "cytoscapePath": None}
-    )
+    reporting.print_export_summary({"jsonPath": None, "mermaidPath": None, "cytoscapePath": None})
 
     assert capsys.readouterr().out == ""
 

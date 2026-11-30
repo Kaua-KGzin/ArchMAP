@@ -36,7 +36,7 @@ def test_parse_multiple_matches_deduplicated() -> None:
 
 def test_parse_multiple_patterns() -> None:
     parser = _make_parser([r'import\s+"([^"]+)"', r"require\s+'([^']+)'"])
-    code = 'import "fmt"\nrequire \'lodash\''
+    code = "import \"fmt\"\nrequire 'lodash'"
     result = parser.parse(code)
     assert "fmt" in result
     assert "lodash" in result

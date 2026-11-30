@@ -15,6 +15,7 @@ run, the time of an unchanged re-run (``cached``), of a re-run after a comment i
 appended to one file (``bodyEdit``) and after one file gains an import of an
 existing module (``importEdit``), all with the cache on.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -227,7 +228,10 @@ def render_markdown(payload: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[1])
     parser.add_argument(
-        "--markdown", nargs="?", const=DEFAULT_BASELINE, metavar="PATH",
+        "--markdown",
+        nargs="?",
+        const=DEFAULT_BASELINE,
+        metavar="PATH",
         help=f"print the tables of a saved benchmark file (default {DEFAULT_BASELINE})",
     )
     parser.add_argument("--sizes", default=DEFAULT_SIZES, help="comma-separated file counts")
@@ -240,7 +244,8 @@ def main(argv: list[str] | None = None) -> None:
         "--runner", default=DEFAULT_RUNNER, help="tag stored in each row's machine (e.g. termux)"
     )
     parser.add_argument(
-        "--incremental", action="store_true",
+        "--incremental",
+        action="store_true",
         help="also time cache-on repeat runs: unchanged, body edit, import edit",
     )
     args = parser.parse_args(argv)
@@ -265,8 +270,7 @@ def main(argv: list[str] | None = None) -> None:
         stages = " ".join(f"{k}={v}" for k, v in row["stagesMs"].items())
         peak = row["peakMb"] if row["peakMb"] is not None else float("nan")
         print(
-            f"{row['files']:>6}  {row['seconds']:>9.3f}  {peak:>8.1f}  "
-            f"{row['edges']:>7}  {stages}"
+            f"{row['files']:>6}  {row['seconds']:>9.3f}  {peak:>8.1f}  {row['edges']:>7}  {stages}"
         )
     for row in rows:
         if "repeatSeconds" in row:

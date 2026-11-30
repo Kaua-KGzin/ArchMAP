@@ -65,11 +65,37 @@ def parse_elf(data: ByteSource) -> dict[str, Any]:
     limitations: list[str] = []
 
     if is64:
-        (e_type, e_machine, _ver, e_entry, e_phoff, e_shoff, _flags, _ehsize,
-         e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx) = view.unpack("HHIQQQIHHHHHH", 16)
+        (
+            e_type,
+            e_machine,
+            _ver,
+            e_entry,
+            e_phoff,
+            e_shoff,
+            _flags,
+            _ehsize,
+            e_phentsize,
+            e_phnum,
+            e_shentsize,
+            e_shnum,
+            e_shstrndx,
+        ) = view.unpack("HHIQQQIHHHHHH", 16)
     else:
-        (e_type, e_machine, _ver, e_entry, e_phoff, e_shoff, _flags, _ehsize,
-         e_phentsize, e_phnum, e_shentsize, e_shnum, e_shstrndx) = view.unpack("HHIIIIIHHHHHH", 16)
+        (
+            e_type,
+            e_machine,
+            _ver,
+            e_entry,
+            e_phoff,
+            e_shoff,
+            _flags,
+            _ehsize,
+            e_phentsize,
+            e_phnum,
+            e_shentsize,
+            e_shnum,
+            e_shstrndx,
+        ) = view.unpack("HHIIIIIHHHHHH", 16)
 
     result: dict[str, Any] = {
         "class": "ELF64" if is64 else "ELF32",
@@ -82,9 +108,7 @@ def parse_elf(data: ByteSource) -> dict[str, Any]:
 
     segments = _parse_segments(view, is64, e_phoff, e_phentsize, e_phnum, limitations)
     sections = _parse_sections(view, is64, e_shoff, e_shentsize, e_shnum, e_shstrndx, limitations)
-    result["segments"] = [
-        {k: v for k, v in seg.items() if k != "_raw"} for seg in segments
-    ]
+    result["segments"] = [{k: v for k, v in seg.items() if k != "_raw"} for seg in segments]
     result["sections"] = [
         {k: v for k, v in sec.items() if not k.startswith("_")} for sec in sections
     ]
@@ -97,12 +121,14 @@ def parse_elf(data: ByteSource) -> dict[str, Any]:
             limitations.append(f"interpreter: {exc}")
 
     dynamic = _parse_dynamic(view, is64, segments, sections, limitations)
-    result.update({
-        "neededLibraries": dynamic["needed"],
-        "soname": dynamic["soname"],
-        "rpath": dynamic["rpath"],
-        "runpath": dynamic["runpath"],
-    })
+    result.update(
+        {
+            "neededLibraries": dynamic["needed"],
+            "soname": dynamic["soname"],
+            "rpath": dynamic["rpath"],
+            "runpath": dynamic["runpath"],
+        }
+    )
 
     symbols = _parse_symbols(view, is64, sections, limitations)
     result["importedSymbols"] = symbols["imported"]
@@ -122,9 +148,19 @@ def _parse_segments(
     view: ByteView, is64: bool, phoff: int, phentsize: int, phnum: int, limitations: list[str]
 ) -> list[dict[str, Any]]:
     segments: list[dict[str, Any]] = []
-    names = {0: "NULL", 1: "LOAD", 2: "DYNAMIC", 3: "INTERP", 4: "NOTE", 6: "PHDR", 7: "TLS",
-             PT_GNU_STACK: "GNU_STACK", PT_GNU_RELRO: "GNU_RELRO", 0x6474E550: "GNU_EH_FRAME",
-             0x6474E553: "GNU_PROPERTY"}
+    names = {
+        0: "NULL",
+        1: "LOAD",
+        2: "DYNAMIC",
+        3: "INTERP",
+        4: "NOTE",
+        6: "PHDR",
+        7: "TLS",
+        PT_GNU_STACK: "GNU_STACK",
+        PT_GNU_RELRO: "GNU_RELRO",
+        0x6474E550: "GNU_EH_FRAME",
+        0x6474E553: "GNU_PROPERTY",
+    }
     for index in range(min(phnum, MAX_SECTIONS)):
         offset = phoff + index * phentsize
         try:
@@ -142,16 +178,23 @@ def _parse_segments(
         flags = "".join(
             flag if p_flags & bit else "-" for flag, bit in (("R", 4), ("W", 2), ("X", 1))
         )
-        segments.append({
-            "type": names.get(p_type, hex(p_type)),
-            "offset": p_offset,
-            "virtualAddress": hex(p_vaddr),
-            "fileSize": p_filesz,
-            "memorySize": p_memsz,
-            "flags": flags,
-            "_raw": {"type": p_type, "flags": p_flags, "offset": p_offset, "vaddr": p_vaddr,
-                     "filesz": p_filesz},
-        })
+        segments.append(
+            {
+                "type": names.get(p_type, hex(p_type)),
+                "offset": p_offset,
+                "virtualAddress": hex(p_vaddr),
+                "fileSize": p_filesz,
+                "memorySize": p_memsz,
+                "flags": flags,
+                "_raw": {
+                    "type": p_type,
+                    "flags": p_flags,
+                    "offset": p_offset,
+                    "vaddr": p_vaddr,
+                    "filesz": p_filesz,
+                },
+            }
+        )
     return segments
 
 
@@ -224,8 +267,13 @@ def _parse_dynamic(
     limitations: list[str],
 ) -> dict[str, Any]:
     info: dict[str, Any] = {
-        "needed": [], "soname": None, "rpath": None, "runpath": None,
-        "bindNow": False, "pieFlag": False, "present": False,
+        "needed": [],
+        "soname": None,
+        "rpath": None,
+        "runpath": None,
+        "bindNow": False,
+        "pieFlag": False,
+        "present": False,
     }
     dyn_section = next((s for s in sections if s["type"] == SHT_DYNAMIC), None)
     if dyn_section is not None:

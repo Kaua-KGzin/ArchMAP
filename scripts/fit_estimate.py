@@ -13,6 +13,7 @@ size, so file count and size are collinear. ``secondsPerKb`` and the rows of lan
 without a generator (csharp, javascript, ``default``) were measured on real code (see
 ``fittedFrom`` in the JSON) and are kept, rescaled to this machine's reference.
 """
+
 from __future__ import annotations
 
 import argparse

@@ -23,7 +23,7 @@ def _hits(
 # --------------------------------------------------------------------------- Python
 
 
-FLASK = '''\
+FLASK = """\
 from flask import request, redirect
 import os, subprocess
 
@@ -38,7 +38,7 @@ def user():
     subprocess.run("ping " + name, shell=True)
     os.system("ping " + shlex.quote(name))
     return redirect(request.args["next"])
-'''
+"""
 
 
 def test_python_flask_flows_and_sanitizers() -> None:
@@ -50,14 +50,14 @@ def test_python_flask_flows_and_sanitizers() -> None:
 
 
 def test_python_fastapi_route_params_are_sources() -> None:
-    source = '''\
+    source = """\
 @router.get("/files/{name}")
 async def read(name: str, db: Session = Depends(get_db), request: Request = None):
     return FileResponse(os.path.join(BASE, name))
 
 def helper(name: str):
     return open(name).read()
-'''
+"""
     hits = _hits({"api.py": source})
     assert hits == {("api.py", 3, "path")}
 
@@ -72,7 +72,7 @@ def test_python_cross_file_flow_follows_the_dependency_graph() -> None:
         ),
         "repo.py": (
             "def find_user(name):\n"
-            "    sql = \"SELECT * FROM u WHERE n = '\" + name + \"'\"\n"
+            '    sql = "SELECT * FROM u WHERE n = \'" + name + "\'"\n'
             "    return db.execute(sql)\n"
         ),
     }
@@ -85,38 +85,38 @@ def test_python_cross_file_flow_follows_the_dependency_graph() -> None:
 
 
 def test_python_helper_that_sanitizes_stops_the_flow() -> None:
-    source = '''\
+    source = """\
 def clean(value):
     return html.escape(value)
 
 @app.get("/x")
 def view():
     return Markup("<b>" + clean(request.args["q"]) + "</b>")
-'''
+"""
     assert _hits({"a.py": source}) == set()
 
 
 def test_local_sources_only_reach_injection_sinks() -> None:
     # A CLI opening the path its own user typed is not path traversal...
-    source = '''\
+    source = """\
 import sys
 path = sys.argv[1]
 data = open(path).read()
 os.system("cat " + sys.argv[2])
-'''
+"""
     # ...but building a shell command from argv is still command injection.
     assert _hits({"cli.py": source}) == {("cli.py", 4, "command")}
 
 
 def test_redirect_with_fixed_host_is_not_open_redirect() -> None:
-    source = '''\
+    source = """\
 @app.get("/cb")
 def cb():
     token = request.args["code"]
     redirect(f"{FRONTEND}/done?token={token}")
     redirect("https://example.com/next/" + token)
     return redirect(request.args["next"])
-'''
+"""
     assert _hits({"a.py": source}) == {("a.py", 6, "redirect")}
 
 
@@ -128,7 +128,7 @@ def test_bom_prefixed_python_is_parsed() -> None:
 # --------------------------------------------------------------------------- JS / TS
 
 
-NEST_CONTROLLER = '''\
+NEST_CONTROLLER = """\
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -145,8 +145,8 @@ export class UsersController {
     return fs.readFileSync(filePath, 'utf8');
   }
 }
-'''
-NEST_SERVICE = '''\
+"""
+NEST_SERVICE = """\
 export class UsersService {
   async findByName(name: string) {
     const sql = `SELECT * FROM users WHERE name = '${name}'`;
@@ -159,7 +159,7 @@ export class UsersService {
     return this.prisma.user.findMany({ where: { name } });
   }
 }
-'''
+"""
 
 
 def test_nestjs_controller_to_service_across_files() -> None:
@@ -172,7 +172,7 @@ def test_nestjs_controller_to_service_across_files() -> None:
 
 
 def test_express_handlers() -> None:
-    source = '''\
+    source = """\
 const { exec } = require('child_process');
 app.get('/ping', (req, res) => {
   const host = req.query.host;
@@ -182,7 +182,7 @@ app.get('/ping', (req, res) => {
   const re = /x/.exec(host);
 });
 app.get('/go', (req, res) => res.redirect(req.body.url));
-'''
+"""
     assert _hits({"server.js": source}) == {
         ("server.js", 4, "command"),
         ("server.js", 5, "redirect"),
@@ -191,14 +191,14 @@ app.get('/go', (req, res) => res.redirect(req.body.url));
 
 
 def test_browser_sources_reach_dom_sinks_only() -> None:
-    source = '''\
+    source = """\
 function render() {
   const q = new URLSearchParams(location.search).get('q');
   document.getElementById('out').innerHTML = `<b>${q}</b>`;
   document.getElementById('o2').innerHTML = `<b>${escapeHtml(q)}</b>`;
   fetch(location.href);
 }
-'''
+"""
     assert _hits({"page.js": source}) == {("page.js", 3, "xss")}
 
 
@@ -208,7 +208,7 @@ def test_service_worker_fetch_is_not_ssrf() -> None:
 
 
 def test_nextjs_route_handler_request_is_a_source() -> None:
-    source = '''\
+    source = """\
 export async function POST(request: Request) {
   const body = await request.json();
   return NextResponse.redirect(body.next);
@@ -216,7 +216,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   return NextResponse.redirect(`${origin}/home`);
 }
-'''
+"""
     assert _hits({"app/api/x/route.ts": source}) == {("app/api/x/route.ts", 3, "redirect")}
 
 
@@ -224,7 +224,7 @@ export async function GET(request: Request) {
 
 
 def test_aspnet_minimal_api_nested_in_setup_method() -> None:
-    source = '''\
+    source = """\
 public static class FileEndpoints {
     public static void MapFiles(this WebApplication app) {
         var group = app.MapGroup("/files");
@@ -237,7 +237,7 @@ public static class FileEndpoints {
             db.Database.ExecuteSqlRaw($"DELETE FROM T WHERE N = '{req.Name}'"));
     }
 }
-'''
+"""
     assert _hits({"FileEndpoints.cs": source}) == {
         ("FileEndpoints.cs", 6, "path"),
         ("FileEndpoints.cs", 10, "sql"),
@@ -245,7 +245,7 @@ public static class FileEndpoints {
 
 
 def test_aspnet_controller_actions() -> None:
-    source = '''\
+    source = """\
 [ApiController]
 public class FilesController : ControllerBase {
     [HttpGet("go")]
@@ -261,12 +261,12 @@ public class FilesController : ControllerBase {
         return Ok();
     }
 }
-'''
+"""
     assert _hits({"FilesController.cs": source}) == {("FilesController.cs", 4, "redirect")}
 
 
 def test_spring_controller() -> None:
-    source = '''\
+    source = """\
 @RestController
 public class App {
     @GetMapping("/u")
@@ -284,7 +284,7 @@ public class App {
         return new String(Files.readAllBytes(Paths.get("/srv", p)));
     }
 }
-'''
+"""
     assert _hits({"App.java": source}) == {("App.java", 6, "sql"), ("App.java", 15, "path")}
 
 
@@ -299,7 +299,7 @@ def test_audit_reports_taint_with_trace_and_dedupes_pattern_findings(tmp_path: P
         "    cur.execute(f\"SELECT * FROM t WHERE c = '{q}'\")\n"
         "    cur.execute(f\"SELECT * FROM t WHERE c = '{CONST}'\")\n"
         "    # archmap-ignore: reviewed\n"
-        "    cur.execute(f\"SELECT {q}\")\n"
+        '    cur.execute(f"SELECT {q}")\n'
     )
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_app.py").write_text(

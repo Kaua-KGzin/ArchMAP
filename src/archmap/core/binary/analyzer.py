@@ -59,9 +59,7 @@ def inspect_file(
             "hashes": file_hashes(data),
             "format": fmt,
         }
-        entropy = entropy_profile(
-            data, blocks=entropy_blocks, sample_bytes=entropy_sample_bytes
-        )
+        entropy = entropy_profile(data, blocks=entropy_blocks, sample_bytes=entropy_sample_bytes)
         report["entropy"] = entropy
 
         details: dict[str, Any] | None = None
@@ -115,9 +113,11 @@ def build_binary_findings(report: dict[str, Any], start: int = 1) -> list[Findin
     elif fmt == "pe":
         _pe_findings(details, add)
     elif fmt in ("macho", "macho-fat"):
-        images = [details] if not details.get("universal") else [
-            arch["image"] for arch in details.get("architectures", []) if "image" in arch
-        ]
+        images = (
+            [details]
+            if not details.get("universal")
+            else [arch["image"] for arch in details.get("architectures", []) if "image" in arch]
+        )
         for image in images[:1]:
             _macho_findings(image, add)
 
@@ -157,29 +157,46 @@ def _elf_findings(details: dict[str, Any], add: _Add) -> None:
     if not elf_type.startswith(("EXEC", "DYN")):
         return
     if hardening.get("nx") is False:
-        add("executable_stack", "high", 0.95,
-            "stack is executable (missing or RWX PT_GNU_STACK)", "Mitigation: NX")
+        add(
+            "executable_stack",
+            "high",
+            0.95,
+            "stack is executable (missing or RWX PT_GNU_STACK)",
+            "Mitigation: NX",
+        )
     if hardening.get("pie") == "no":
-        add("no_pie", "medium", 0.95,
+        add(
+            "no_pie",
+            "medium",
+            0.95,
             "not position-independent; loads at a fixed address and weakens ASLR",
-            "Mitigation: PIE")
+            "Mitigation: PIE",
+        )
     if hardening.get("relro") == "none":
-        add("no_relro", "low", 0.95, "no RELRO; GOT stays writable at runtime",
-            "Mitigation: RELRO")
+        add("no_relro", "low", 0.95, "no RELRO; GOT stays writable at runtime", "Mitigation: RELRO")
     if hardening.get("dynamicallyLinked") and not hardening.get("stackCanary"):
-        add("no_stack_canary", "low", 0.6,
+        add(
+            "no_stack_canary",
+            "low",
+            0.6,
             "no __stack_chk_fail import; stack protector likely disabled",
-            "Mitigation: stack canary (heuristic: small functions may legitimately omit it)")
+            "Mitigation: stack canary (heuristic: small functions may legitimately omit it)",
+        )
     rpath = hardening.get("rpath")
     if rpath:
         risky = [
-            entry for entry in str(rpath).split(":")
+            entry
+            for entry in str(rpath).split(":")
             if not entry or not entry.startswith(("/", "$ORIGIN", "${ORIGIN}"))
         ]
         if risky:
-            add("insecure_rpath", "medium", 0.9,
+            add(
+                "insecure_rpath",
+                "medium",
+                0.9,
                 "RPATH/RUNPATH contains relative or empty entries (library hijacking)",
-                f"RPATH: {rpath}")
+                f"RPATH: {rpath}",
+            )
 
 
 def _pe_findings(details: dict[str, Any], add: _Add) -> None:
@@ -187,26 +204,43 @@ def _pe_findings(details: dict[str, Any], add: _Add) -> None:
     if hardening.get("dep") is False:
         add("no_dep", "high", 0.95, "DEP/NX_COMPAT not enabled", "Mitigation: DEP")
     if hardening.get("aslr") is False:
-        add("no_aslr", "medium", 0.95, "DYNAMIC_BASE not set; ASLR disabled",
-            "Mitigation: ASLR")
+        add("no_aslr", "medium", 0.95, "DYNAMIC_BASE not set; ASLR disabled", "Mitigation: ASLR")
     if hardening.get("highEntropyVA") is False:
-        add("no_high_entropy_va", "low", 0.9, "64-bit image without high-entropy ASLR",
-            "Mitigation: HIGH_ENTROPY_VA")
+        add(
+            "no_high_entropy_va",
+            "low",
+            0.9,
+            "64-bit image without high-entropy ASLR",
+            "Mitigation: HIGH_ENTROPY_VA",
+        )
     if hardening.get("controlFlowGuard") is False and not details.get("dotnet"):
         add("no_cfg", "low", 0.8, "Control Flow Guard not enabled", "Mitigation: CFG")
     if hardening.get("signed") is False:
         add("unsigned", "info", 0.9, "no Authenticode signature present")
     for packer in details.get("packers", []):
-        add("packed", "medium", 0.9, f"packed with {packer} (section names)",
-            "Packed code hides its real imports and strings from static analysis")
+        add(
+            "packed",
+            "medium",
+            0.9,
+            f"packed with {packer} (section names)",
+            "Packed code hides its real imports and strings from static analysis",
+        )
     high = details.get("highEntropyCodeSections", [])
     if high and not details.get("packers"):
-        add("possibly_packed", "medium", 0.6,
-            f"executable section(s) {', '.join(high)} have entropy >= {HIGH_ENTROPY}")
+        add(
+            "possibly_packed",
+            "medium",
+            0.6,
+            f"executable section(s) {', '.join(high)} have entropy >= {HIGH_ENTROPY}",
+        )
     writable = details.get("writableCodeSections", [])
     if writable:
-        add("writable_code_section", "high", 0.9,
-            f"section(s) {', '.join(writable)} are both writable and executable")
+        add(
+            "writable_code_section",
+            "high",
+            0.9,
+            f"section(s) {', '.join(writable)} are both writable and executable",
+        )
 
 
 def _macho_findings(image: dict[str, Any], add: _Add) -> None:
@@ -216,5 +250,9 @@ def _macho_findings(image: dict[str, Any], add: _Add) -> None:
     if image.get("fileType") == "executable" and not hardening.get("pie"):
         add("no_pie", "medium", 0.95, "executable is not PIE")
     if hardening.get("encrypted"):
-        add("encrypted", "info", 0.95,
-            "binary is FairPlay-encrypted; code is not statically readable")
+        add(
+            "encrypted",
+            "info",
+            0.95,
+            "binary is FairPlay-encrypted; code is not statically readable",
+        )

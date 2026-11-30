@@ -22,10 +22,12 @@ def _report_with_unresolved(items: list[dict], total: int = 10) -> dict:
 
 
 def test_print_unresolved_imports_shows_items(capsys) -> None:
-    report = _report_with_unresolved([
-        {"file": "src/a.py", "import": "missing_lib"},
-        {"file": "src/b.py", "import": "another_missing"},
-    ])
+    report = _report_with_unresolved(
+        [
+            {"file": "src/a.py", "import": "missing_lib"},
+            {"file": "src/b.py", "import": "another_missing"},
+        ]
+    )
     reporting.print_unresolved_imports(report, limit=20)
     out = capsys.readouterr().out
     assert "2 import(s) could not be resolved" in out

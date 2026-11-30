@@ -77,7 +77,7 @@ OPTION_SETS = [
     {"line_comments": ("//", "#"), "block_comments": (("/*", "*/"),)},
     {"string_delims": ('"',)},
 ]
-ALPHABET = list("ab/\\*#\"'`\n x") + ["//", "/*", "*/", "\\\"", "\\'"]
+ALPHABET = list("ab/\\*#\"'`\n x") + ["//", "/*", "*/", '\\"', "\\'"]
 
 
 @pytest.mark.parametrize("options", OPTION_SETS)

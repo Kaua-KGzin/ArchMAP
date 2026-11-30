@@ -75,10 +75,13 @@ def test_cli_json_format_progress_on_stderr_only_and_report_is_valid_json(
     out_file = tmp_path / "r.json"
     # Force progress on: faked TTY and an estimate above the 5 s threshold.
     monkeypatch.setattr("sys.stderr.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("archmap.core.perf.estimate.estimate_project",
-                        lambda *a, **k: {"seconds": {"expected": 30.0}})
-    assert main(["analyze", str(root), "--no-cache", "--format", "json",
-                 "--out", str(out_file)]) == 0
+    monkeypatch.setattr(
+        "archmap.core.perf.estimate.estimate_project",
+        lambda *a, **k: {"seconds": {"expected": 30.0}},
+    )
+    assert (
+        main(["analyze", str(root), "--no-cache", "--format", "json", "--out", str(out_file)]) == 0
+    )
     captured = capsys.readouterr()
     assert "[archmap]" in captured.err  # progress was really active
     assert "[archmap]" not in captured.out  # and never leaked onto stdout

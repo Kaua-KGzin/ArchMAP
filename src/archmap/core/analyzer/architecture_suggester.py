@@ -112,7 +112,8 @@ def suggest_architecture(report: dict[str, Any], max_groups: int = 8) -> dict:
     assignments = {
         # Tests stay where they are: moving one out of its test folder or test
         # project (.NET) is a style change, and in .NET it breaks the build.
-        file_id: current_groups[file_id] if is_test_file(file_id)
+        file_id: current_groups[file_id]
+        if is_test_file(file_id)
         else _suggest_group_for_file(file_id, adjacency[file_id], current_groups, common)
         for file_id in file_ids
     }
@@ -164,8 +165,7 @@ def generate_refactor_script(suggestions: dict, shell: str | None = None) -> str
             target_dir = Path(move["target"]).parent.as_posix()
             lines.append(f"New-Item -ItemType Directory -Force -Path '{target_dir}' | Out-Null")
             lines.append(
-                f"Move-Item -LiteralPath '{move['source']}' "
-                f"-Destination '{move['target']}'"
+                f"Move-Item -LiteralPath '{move['source']}' -Destination '{move['target']}'"
             )
         return "\n".join(lines) + "\n"
 
@@ -368,8 +368,7 @@ def _current_group(file_id: str) -> str:
 
 def _meaningful_tokens(path_value: str, *, is_file: bool = True) -> list[str]:
     parts = [
-        part for part in normalize_file_id(path_value).casefold().split("/")
-        if part and part != "."
+        part for part in normalize_file_id(path_value).casefold().split("/") if part and part != "."
     ]
     tokens: list[str] = []
     for index, part in enumerate(parts):

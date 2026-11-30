@@ -23,6 +23,7 @@ def _minimal_report(project_root: str = "/tmp/project") -> dict:
 # Basic structure
 # ---------------------------------------------------------------------------
 
+
 def test_export_creates_file(tmp_path: Path) -> None:
     report = _minimal_report(str(tmp_path))
     out = tmp_path / "archmap.sarif"
@@ -59,6 +60,7 @@ def test_empty_report_produces_no_results(tmp_path: Path) -> None:
 # Cycles
 # ---------------------------------------------------------------------------
 
+
 def test_cycle_produces_warning_result(tmp_path: Path) -> None:
     report = _minimal_report(str(tmp_path))
     report["cycles"] = [["src/a.py", "src/b.py", "src/c.py"]]
@@ -86,6 +88,7 @@ def test_empty_cycle_is_skipped(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Rule violations
 # ---------------------------------------------------------------------------
+
 
 def test_rule_violation_produces_error_result(tmp_path: Path) -> None:
     report = _minimal_report(str(tmp_path))
@@ -115,6 +118,7 @@ def test_rule_violation_produces_error_result(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Risk files
 # ---------------------------------------------------------------------------
+
 
 def test_god_module_produces_high_risk_result(tmp_path: Path) -> None:
     report = _minimal_report(str(tmp_path))
@@ -156,6 +160,7 @@ def test_duplicate_risk_file_not_doubled(tmp_path: Path) -> None:
 # Layer violations
 # ---------------------------------------------------------------------------
 
+
 def test_layer_violation_produces_warning_result(tmp_path: Path) -> None:
     report = _minimal_report(str(tmp_path))
     report["risks"] = {
@@ -173,6 +178,7 @@ def test_layer_violation_produces_warning_result(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Output path auto-creation
 # ---------------------------------------------------------------------------
+
 
 def test_export_creates_parent_dirs(tmp_path: Path) -> None:
     out = tmp_path / "subdir" / "nested" / "archmap.sarif"

@@ -118,7 +118,8 @@ def _filter_external(report: dict[str, Any]) -> dict[str, Any]:
         return report
     nodes = [n for n in report["nodes"] if n["id"] not in external_ids]
     edges = [
-        e for e in report["edges"]
+        e
+        for e in report["edges"]
         if e["source"] not in external_ids and e["target"] not in external_ids
     ]
     corrected_nodes = []
@@ -444,14 +445,10 @@ def run_diff(args: argparse.Namespace) -> int:
             whole = load_project_config(repo_root)["analysis"]["limits"]["time_budget_seconds"]
             source = "config"
         # Each ref gets half of the budget; its clock starts when its run does.
-        base_report = analyze_git_ref(
-            repo_root, args.base_ref, budget=ref_budget(whole, source)
-        )
+        base_report = analyze_git_ref(repo_root, args.base_ref, budget=ref_budget(whole, source))
         base_report["ref"] = args.base_ref
         announce_budget(base_report, label=args.base_ref)
-        head_report = analyze_git_ref(
-            repo_root, args.head_ref, budget=ref_budget(whole, source)
-        )
+        head_report = analyze_git_ref(repo_root, args.head_ref, budget=ref_budget(whole, source))
         head_report["ref"] = args.head_ref
         announce_budget(head_report, label=args.head_ref)
         base_label = args.base_ref
@@ -594,6 +591,7 @@ def run_trace(args: argparse.Namespace) -> int:
     out_path = getattr(args, "out", None)
     if out_path or args.json:
         import json as _json
+
         payload = _json.dumps(result, indent=2)
         if out_path:
             Path(out_path).write_text(payload, encoding="utf-8")
@@ -622,6 +620,7 @@ def run_advise(args: argparse.Namespace) -> int:
 
     if args.json:
         import json as _json
+
         print(_json.dumps(result, indent=2))
         return 0
 
@@ -659,6 +658,7 @@ def run_watch(args: argparse.Namespace) -> int:
 
 def run_mcp(args: argparse.Namespace) -> int:
     from archmap.cli.mcp_server import run_mcp_server
+
     return run_mcp_server(getattr(args, "path", "."))
 
 
@@ -683,7 +683,7 @@ def _fit_path(path: str, width: int) -> str:
     """
     if len(path) <= width:
         return path
-    return "…" + path[-(width - 1):]
+    return "…" + path[-(width - 1) :]
 
 
 def run_temporal(args: argparse.Namespace) -> int:
@@ -697,6 +697,7 @@ def run_temporal(args: argparse.Namespace) -> int:
 
     if getattr(args, "json", False):
         import json as _json
+
         print(_json.dumps(result, indent=2))
         return 0
 
@@ -761,11 +762,7 @@ def _derive_blueprint(report: dict[str, Any]) -> dict[str, Any]:
         total = dir_incoming.get(d, 0) + dir_outgoing.get(d, 0)
         return dir_outgoing.get(d, 0) / total if total > 0 else 0.5
 
-    dirs = [
-        d
-        for d in dir_files
-        if d not in KNOWN_INIT_IGNORE_DIRS and not d.startswith(".")
-    ]
+    dirs = [d for d in dir_files if d not in KNOWN_INIT_IGNORE_DIRS and not d.startswith(".")]
     dirs.sort(key=_score)
 
     layer_order = {d: i + 1 for i, d in enumerate(dirs)}
@@ -788,8 +785,7 @@ def _render_layer_from_blueprint(layer_order: dict[str, int]) -> str:
     if not layer_order:
         return "# api = 1\n# core = 2\n# utils = 3"
     return "\n".join(
-        f"{name} = {rank}"
-        for name, rank in sorted(layer_order.items(), key=lambda x: x[1])
+        f"{name} = {rank}" for name, rank in sorted(layer_order.items(), key=lambda x: x[1])
     )
 
 
@@ -810,16 +806,12 @@ def _render_ignore_dirs(ignore_dirs: list[str]) -> str:
 def _render_layer_suggestions(layer_candidates: list[str]) -> str:
     if layer_candidates:
         suggestions = "\n".join(
-            f"# {candidate} = {index + 1}"
-            for index, candidate in enumerate(layer_candidates[:12])
+            f"# {candidate} = {index + 1}" for index, candidate in enumerate(layer_candidates[:12])
         )
     else:
         suggestions = "# api = 1\n# core = 2\n# utils = 3"
 
-    return (
-        "# Assign an integer rank to each layer (lower = more foundational).\n"
-        f"{suggestions}"
-    )
+    return f"# Assign an integer rank to each layer (lower = more foundational).\n{suggestions}"
 
 
 def _build_file_risk_payload(
@@ -892,7 +884,10 @@ def _print_watch_diff(old: dict, new: dict) -> None:
     if old_health != new_health:
         delta = new_health - old_health
         sign = "+" if delta > 0 else ""
-        print(f"  Health Score: {old_health/10:.1f} -> {new_health/10:.1f} ({sign}{delta/10:.1f})")
+        print(
+            f"  Health Score: {old_health / 10:.1f} -> {new_health / 10:.1f} "
+            f"({sign}{delta / 10:.1f})"
+        )
 
     old_cycles = len(old.get("cycles", []))
     new_cycles = len(new.get("cycles", []))
@@ -1306,8 +1301,7 @@ def _print_expose_report(result: dict[str, Any]) -> None:
 
         service = finding.get("service", "unknown")
         print(
-            f"  {host_label:<20}  {port_label:<9}  {service:<14}  "
-            f"{confidence_label:<6}  {severity}"
+            f"  {host_label:<20}  {port_label:<9}  {service:<14}  {confidence_label:<6}  {severity}"
         )
 
         network_risk = finding.get("networkRisk")

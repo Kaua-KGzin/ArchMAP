@@ -7,6 +7,7 @@ literals, so genuine specifiers embedded in strings (``require("x")``,
 ``#include "x"``) are preserved. Newlines are kept intact so that
 ``re.MULTILINE`` anchors keep working on the cleaned source.
 """
+
 from __future__ import annotations
 
 import re
@@ -45,9 +46,9 @@ def strip_comments(
     300-file repository). The output is identical (see the equivalence test).
     """
     delims = tuple(d for d in string_delims if len(d) == 1)  # only these can ever match
-    tokens = tuple(dict.fromkeys(
-        [*delims, *(opener for opener, _ in block_comments), *line_comments]
-    ))
+    tokens = tuple(
+        dict.fromkeys([*delims, *(opener for opener, _ in block_comments), *line_comments])
+    )
     if not tokens:
         return source
     pattern = _token_pattern(tokens)
@@ -84,7 +85,7 @@ def strip_comments(
                         out.append(source[i:])
                         return "".join(out)
                     continue
-                out.append(source[i:k + 1])
+                out.append(source[i : k + 1])
                 i = k + 1
                 break
             continue

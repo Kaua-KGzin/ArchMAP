@@ -40,16 +40,12 @@ _CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     ("windows-path", re.compile(r"\b[A-Za-z]:\\[^\s\"'<>|]{2,}")),
     (
         "unix-path",
-        re.compile(
-            r"(?:^|\s)/(?:usr|etc|bin|sbin|var|tmp|home|opt|lib|proc|dev|system)/\S*"
-        ),
+        re.compile(r"(?:^|\s)/(?:usr|etc|bin|sbin|var|tmp|home|opt|lib|proc|dev|system)/\S*"),
     ),
     ("registry-key", re.compile(r"\b(?:HKEY_[A-Z_]+|HKLM|HKCU|HKCR)\\", re.I)),
     (
         "shell-command",
-        re.compile(
-            r"\b(?:cmd\.exe|powershell|/bin/sh|/bin/bash|wget |curl |chmod \+x)", re.I
-        ),
+        re.compile(r"\b(?:cmd\.exe|powershell|/bin/sh|/bin/bash|wget |curl |chmod \+x)", re.I),
     ),
     (
         "crypto",
@@ -66,9 +62,7 @@ _CATEGORIES: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "format-string",
-        re.compile(
-            r"%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?[diouxXsScpn]"
-        ),
+        re.compile(r"%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?[diouxXsScpn]"),
     ),
 ]
 # Categories considered "interesting" enough to surface individually.
@@ -103,11 +97,13 @@ def extract_strings(
     if "ascii" in encodings:
         pattern = re.compile((_ASCII_RUN % (min_length, MAX_STRING_LENGTH)).encode("latin-1"))
         for found in pattern.finditer(data, 0, end):
-            results.append({
-                "offset": found.start(),
-                "encoding": "ascii",
-                "value": found.group().decode("ascii"),
-            })
+            results.append(
+                {
+                    "offset": found.start(),
+                    "encoding": "ascii",
+                    "value": found.group().decode("ascii"),
+                }
+            )
             if len(results) >= limit:
                 return results
     if "utf16le" in encodings:
@@ -124,11 +120,13 @@ def extract_strings(
                 start += 2
             if (found.end() - start) // 2 < min_length:
                 continue
-            results.append({
-                "offset": start,
-                "encoding": "utf16le",
-                "value": bytes(data[start : found.end()]).decode("utf-16-le"),
-            })
+            results.append(
+                {
+                    "offset": start,
+                    "encoding": "utf16le",
+                    "value": bytes(data[start : found.end()]).decode("utf-16-le"),
+                }
+            )
             if len(results) >= limit:
                 break
     return results
@@ -166,12 +164,14 @@ def analyze_strings(
         if value in seen_values or len(interesting) >= max_interesting:
             continue
         seen_values.add(value)
-        interesting.append({
-            "offset": item["offset"],
-            "encoding": item["encoding"],
-            "value": value[:256],
-            "categories": categories,
-        })
+        interesting.append(
+            {
+                "offset": item["offset"],
+                "encoding": item["encoding"],
+                "value": value[:256],
+                "categories": categories,
+            }
+        )
 
     return {
         "total": len(extracted),

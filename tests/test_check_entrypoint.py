@@ -18,6 +18,7 @@ def test_check_injects_defaults_into_argv(tmp_path: Path) -> None:
         sys.argv = ["archmap-check"]
         try:
             from archmap.cli import check
+
             importlib.reload(check)
             check.main()
         finally:
@@ -45,6 +46,7 @@ def test_check_preserves_extra_user_args(tmp_path: Path) -> None:
         sys.argv = ["archmap-check", "--fail-on-god-modules"]
         try:
             from archmap.cli import check
+
             importlib.reload(check)
             check.main()
         finally:

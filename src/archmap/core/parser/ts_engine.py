@@ -16,6 +16,7 @@ Design goals (v1.0.3):
 
 Install the optional extra to enable: ``pip install archmap[tree-sitter]``.
 """
+
 from __future__ import annotations
 
 import logging
@@ -149,6 +150,7 @@ def _query(language_name: str, key: str, source: str) -> Any | None:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+
 def _captures(query: Any, tree: Any) -> dict[str, list]:
     """Run a query and return captures sorted by document position."""
     cursor = _QueryCursor(query)
@@ -200,6 +202,7 @@ def _last_name_node(node: Any) -> Any | None:
 # ---------------------------------------------------------------------------
 # Per-language extraction from an already-parsed tree
 # ---------------------------------------------------------------------------
+
 
 def _extract_js_from_tree(tree: Any, language_name: str) -> list[str]:
     query = _query(language_name, "imports", _JS_QUERY_SRC)
@@ -389,6 +392,7 @@ def _tree_has_error(tree: Any) -> bool:
 # ---------------------------------------------------------------------------
 # Backwards-compatible public extractors (used directly by tests)
 # ---------------------------------------------------------------------------
+
 
 def extract_js_imports(source_code: str) -> list[str]:
     return _extract_js_from_tree(_parse(_load_language("javascript"), source_code), "javascript")

@@ -1,4 +1,5 @@
 """Deterministic synthetic projects for benchmarking and calibration."""
+
 from __future__ import annotations
 
 import random
@@ -63,9 +64,7 @@ def generate_sources(
             lines = [f"import {_module_name(t)}" for t in deps[idx]]
             tail = f"def func_{idx}(): pass\n"
         else:
-            lines = [
-                f'import {{ func_{t} }} from "./{_module_name(t)}";' for t in deps[idx]
-            ]
+            lines = [f'import {{ func_{t} }} from "./{_module_name(t)}";' for t in deps[idx]]
             tail = f"export function func_{idx}(): void {{}}\n"
         header = "\n".join(lines) + "\n\n" if lines else ""
         sources[f"{_module_name(idx)}.{ext}"] = header + tail

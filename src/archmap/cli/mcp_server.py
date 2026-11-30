@@ -104,9 +104,7 @@ def _get_analysis(project_path: str, time_budget: float | None = None) -> Any:
             return cached
     from archmap import analyze_project
 
-    _cache[project_path] = analyze_project(
-        project_path, time_budget=to_pass, budget_source=source
-    )
+    _cache[project_path] = analyze_project(project_path, time_budget=to_pass, budget_source=source)
     _cache_key[project_path] = fingerprint
     _cache_budget[project_path] = effective
     return _cache[project_path]
@@ -164,6 +162,7 @@ def _notice_for(quality: dict, *, whole_seconds: float | None = None) -> str | N
 # Tool implementations
 # ---------------------------------------------------------------------------
 
+
 def _tool_get_architecture_summary(project_path: str, time_budget: float | None = None) -> dict:
     result = _get_analysis(project_path, time_budget)
     metrics = result.get("metrics", {})
@@ -184,9 +183,7 @@ def _tool_get_architecture_summary(project_path: str, time_budget: float | None 
     }
 
 
-def _tool_get_file_context(
-    project_path: str, file: str, time_budget: float | None = None
-) -> dict:
+def _tool_get_file_context(project_path: str, file: str, time_budget: float | None = None) -> dict:
     result = _get_analysis(project_path, time_budget)
     nodes: list[dict] = result.get("nodes", [])
     edges: list[dict] = result.get("edges", [])
@@ -216,9 +213,7 @@ def _tool_get_file_context(
     }
 
 
-def _tool_impact_analysis(
-    project_path: str, file: str, time_budget: float | None = None
-) -> dict:
+def _tool_impact_analysis(project_path: str, file: str, time_budget: float | None = None) -> dict:
     result = _get_analysis(project_path, time_budget)
     nodes: list[dict] = result.get("nodes", [])
 
@@ -483,8 +478,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 }
             },
@@ -505,8 +499,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 }
             },
@@ -530,8 +523,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 },
             },
@@ -559,8 +551,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 },
             },
@@ -580,8 +571,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 }
             },
@@ -610,8 +600,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 },
             },
@@ -640,15 +629,13 @@ _TOOLS = [
                 "repo": {
                     "type": "string",
                     "description": (
-                        "Path to the git repository (default: project_path/server "
-                        "startup path)."
+                        "Path to the git repository (default: project_path/server startup path)."
                     ),
                 },
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 },
             },
@@ -701,8 +688,7 @@ _TOOLS = [
                 "project_path": {
                     "type": "string",
                     "description": (
-                        "Absolute path to the project root "
-                        "(default: server startup path)."
+                        "Absolute path to the project root (default: server startup path)."
                     ),
                 },
             },
@@ -852,12 +838,21 @@ _TOOLS = [
 
 # Tools backed by a full analysis run: they accept ``time_budget`` and carry the
 # budget ``notice`` (on a reduction, or when the 120 s MCP default is active).
-_ANALYSIS_TOOLS = frozenset({
-    "get_project_memory", "get_architecture_summary", "get_file_context",
-    "impact_analysis", "run_checks", "trace_reachability", "get_network_exposure",
-    "get_relevant_context", "get_analysis_quality", "list_findings",
-    "diff_architecture",
-})
+_ANALYSIS_TOOLS = frozenset(
+    {
+        "get_project_memory",
+        "get_architecture_summary",
+        "get_file_context",
+        "impact_analysis",
+        "run_checks",
+        "trace_reachability",
+        "get_network_exposure",
+        "get_relevant_context",
+        "get_analysis_quality",
+        "list_findings",
+        "diff_architecture",
+    }
+)
 _TIME_BUDGET_SCHEMA = {
     "type": "number",
     "minimum": 0,
@@ -872,6 +867,7 @@ for _tool in _TOOLS:
 # ---------------------------------------------------------------------------
 # JSON-RPC dispatch
 # ---------------------------------------------------------------------------
+
 
 def _ok(req_id: Any, result: Any) -> dict:
     return {"jsonrpc": "2.0", "id": req_id, "result": result}
@@ -891,11 +887,14 @@ def _dispatch(message: dict, default_path: str) -> dict | None:
         return None
 
     if method == "initialize":
-        return _ok(req_id, {
-            "protocolVersion": "2024-11-05",
-            "capabilities": {"tools": {}},
-            "serverInfo": {"name": "archmap", "version": __version__},
-        })
+        return _ok(
+            req_id,
+            {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "archmap", "version": __version__},
+            },
+        )
 
     if method == "tools/list":
         return _ok(req_id, {"tools": _TOOLS})
@@ -933,9 +932,7 @@ def _dispatch(message: dict, default_path: str) -> dict | None:
                 entrypoint = args.get("entrypoint", "")
                 if not entrypoint:
                     return _err(req_id, -32602, "'entrypoint' argument is required")
-                data = _tool_trace_reachability(
-                    project_path, entrypoint, args.get("max_depth"), tb
-                )
+                data = _tool_trace_reachability(project_path, entrypoint, args.get("max_depth"), tb)
             elif tool_name == "diff_architecture":
                 data = _tool_diff_architecture(
                     project_path,
@@ -972,8 +969,11 @@ def _dispatch(message: dict, default_path: str) -> dict | None:
                 data = _tool_get_analysis_quality(project_path, tb)
             elif tool_name == "list_findings":
                 data = _tool_list_findings(
-                    project_path, args.get("domain"), args.get("min_severity"),
-                    args.get("limit", 100), tb,
+                    project_path,
+                    args.get("domain"),
+                    args.get("min_severity"),
+                    args.get("limit", 100),
+                    tb,
                 )
             elif tool_name in ("inspect_path", "hexdump", "extract_strings"):
                 path = str(args.get("path", ""))
@@ -989,8 +989,11 @@ def _dispatch(message: dict, default_path: str) -> dict | None:
                     )
                 else:
                     data = _tool_extract_strings(
-                        project_path, path, args.get("min_length", 4),
-                        bool(args.get("interesting_only", True)), args.get("limit", 200),
+                        project_path,
+                        path,
+                        args.get("min_length", 4),
+                        bool(args.get("interesting_only", True)),
+                        args.get("limit", 200),
                     )
             elif tool_name == "audit_project":
                 data = _tool_audit_project(project_path)
@@ -1009,9 +1012,12 @@ def _dispatch(message: dict, default_path: str) -> dict | None:
             if notice:
                 data = {**data, "notice": notice}
 
-        return _ok(req_id, {
-            "content": [{"type": "text", "text": json.dumps(data, indent=2)}],
-        })
+        return _ok(
+            req_id,
+            {
+                "content": [{"type": "text", "text": json.dumps(data, indent=2)}],
+            },
+        )
 
     if req_id is not None:
         return _err(req_id, -32601, f"Method not found: '{method}'")
@@ -1021,6 +1027,7 @@ def _dispatch(message: dict, default_path: str) -> dict | None:
 # ---------------------------------------------------------------------------
 # Server loop
 # ---------------------------------------------------------------------------
+
 
 def run_mcp_server(project_path: str) -> int:
     """Run the MCP server loop until stdin closes or KeyboardInterrupt."""

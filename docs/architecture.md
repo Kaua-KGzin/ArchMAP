@@ -266,7 +266,7 @@ ParsedProject = {
 }
 
 ParsedFile = {
-    "id": str,           # relative posix path e.g. "src/archmap/cli/main.py"
+    "id": str,  # relative posix path e.g. "src/archmap/cli/main.py"
     "label": str,
     "type": "file",
     "language": str,
@@ -274,7 +274,7 @@ ParsedFile = {
 }
 
 Dependency = {
-    "id": str,           # e.g. "src/archmap/core/__init__.py" or "pkg:requests"
+    "id": str,  # e.g. "src/archmap/core/__init__.py" or "pkg:requests"
     "label": str,
     "type": "file" | "package",
 }

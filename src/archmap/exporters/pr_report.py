@@ -36,8 +36,12 @@ def _where(finding: dict[str, Any]) -> str:
 def _finding_table(title: str, findings: list[dict[str, Any]]) -> list[str]:
     if not findings:
         return []
-    lines = [f"#### {title} ({len(findings)})", "", "| Severity | Finding | Where |",
-             "|---|---|---|"]
+    lines = [
+        f"#### {title} ({len(findings)})",
+        "",
+        "| Severity | Finding | Where |",
+        "|---|---|---|",
+    ]
     for finding in findings[:MAX_ROWS]:
         lines.append(
             f"| {_cell(finding.get('severity', ''))} | {_cell(finding.get('message', ''))} "
@@ -134,11 +138,13 @@ def render_pr_report(diff: dict[str, Any], *, base_label: str, head_label: str) 
     lines.extend(_summary(diff))
 
     if not diff.get("findingsComparable"):
-        lines.extend([
-            "> The base report predates finding comparison (written by ArchMAP 1.5.0 or "
-            "older), so new and resolved findings are not listed.",
-            "",
-        ])
+        lines.extend(
+            [
+                "> The base report predates finding comparison (written by ArchMAP 1.5.0 or "
+                "older), so new and resolved findings are not listed.",
+                "",
+            ]
+        )
     elif not _has_changes(diff):
         lines.extend(["No architecture changes detected.", ""])
 

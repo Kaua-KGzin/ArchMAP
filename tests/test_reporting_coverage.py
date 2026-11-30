@@ -1,4 +1,5 @@
 """Tests for reporting.py - covering print functions, insights, explanations, etc."""
+
 from __future__ import annotations
 
 import json
@@ -290,10 +291,12 @@ def test_signed_helpers() -> None:
 
 
 def test_print_project_explanation_uses_the_detected_style(capsys) -> None:
-    reporting.print_project_explanation({
-        "architecture": {"detectedStyle": {"name": "modular_monolith", "confidence": 0.74}},
-        "explanation": {"architecture": "General Project", "simple": "x", "technical": "y"},
-    })
+    reporting.print_project_explanation(
+        {
+            "architecture": {"detectedStyle": {"name": "modular_monolith", "confidence": 0.74}},
+            "explanation": {"architecture": "General Project", "simple": "x", "technical": "y"},
+        }
+    )
     output = capsys.readouterr().out
     assert "Style: modular_monolith" in output
     assert "Folder layout: General Project" in output

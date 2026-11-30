@@ -97,9 +97,7 @@ def _ping_available() -> bool:
 def _ping_once(ip: str, timeout: float) -> bool:
     wait = max(1, int(round(timeout)))
     flags = (
-        ["-c", "1", "-t", str(wait)]
-        if sys.platform == "darwin"
-        else ["-c", "1", "-W", str(wait)]
+        ["-c", "1", "-t", str(wait)] if sys.platform == "darwin" else ["-c", "1", "-W", str(wait)]
     )
     try:
         result = subprocess.run(

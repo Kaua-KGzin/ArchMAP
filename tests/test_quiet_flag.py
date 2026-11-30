@@ -34,6 +34,7 @@ def _make_analyze_args(
         DEFAULT_JSON_OUTPUT_PATH,
         DEFAULT_MERMAID_OUTPUT_PATH,
     )
+
     ns = argparse.Namespace(
         path=path,
         quiet=quiet,
@@ -66,6 +67,7 @@ def test_run_analyze_quiet_suppresses_stdout(capsys, tmp_path, write_project_fil
     write_project_files({"src/main.py": "import os\n"})
     args = _make_analyze_args(str(tmp_path), quiet=True)
     from archmap.cli.commands import run_analyze
+
     result = run_analyze(args)
     captured = capsys.readouterr()
     assert result == 0
@@ -77,6 +79,7 @@ def test_run_analyze_normal_produces_stdout(capsys, tmp_path, write_project_file
     write_project_files({"src/main.py": "import os\n"})
     args = _make_analyze_args(str(tmp_path), quiet=False)
     from archmap.cli.commands import run_analyze
+
     result = run_analyze(args)
     captured = capsys.readouterr()
     assert result == 0
@@ -84,12 +87,15 @@ def test_run_analyze_normal_produces_stdout(capsys, tmp_path, write_project_file
 
 
 def test_run_analyze_quiet_still_enforces_gates(capsys, tmp_path, write_project_files):
-    write_project_files({
-        "src/a.py": "from src import b\n",
-        "src/b.py": "from src import a\n",
-    })
+    write_project_files(
+        {
+            "src/a.py": "from src import b\n",
+            "src/b.py": "from src import a\n",
+        }
+    )
     args = _make_analyze_args(str(tmp_path), quiet=True, fail_on_cycles=True)
     from archmap.cli.commands import run_analyze
+
     result = run_analyze(args)
     # Gate failures still printed to stderr even in quiet mode
     captured = capsys.readouterr()
@@ -99,6 +105,7 @@ def test_run_analyze_quiet_still_enforces_gates(capsys, tmp_path, write_project_
 
 def test_quiet_flag_in_cli_args():
     from archmap.cli.args import build_parser
+
     parser = build_parser()
     args = parser.parse_args(["analyze", ".", "--quiet"])
     assert args.quiet is True
@@ -106,6 +113,7 @@ def test_quiet_flag_in_cli_args():
 
 def test_quiet_short_flag_in_cli_args():
     from archmap.cli.args import build_parser
+
     parser = build_parser()
     args = parser.parse_args(["analyze", ".", "-q"])
     assert args.quiet is True
@@ -113,6 +121,7 @@ def test_quiet_short_flag_in_cli_args():
 
 def test_no_cache_flag_in_cli_args():
     from archmap.cli.args import build_parser
+
     parser = build_parser()
     args = parser.parse_args(["analyze", ".", "--no-cache"])
     assert args.no_cache is True
@@ -120,6 +129,7 @@ def test_no_cache_flag_in_cli_args():
 
 def test_sarif_flag_in_cli_args():
     from archmap.cli.args import build_parser
+
     parser = build_parser()
     args = parser.parse_args(["analyze", ".", "--sarif"])
     assert args.sarif is True
@@ -127,6 +137,7 @@ def test_sarif_flag_in_cli_args():
 
 def test_out_sarif_flag_in_cli_args():
     from archmap.cli.args import build_parser
+
     parser = build_parser()
     args = parser.parse_args(["analyze", ".", "--out-sarif", "out/my.sarif"])
     assert args.out_sarif == "out/my.sarif"

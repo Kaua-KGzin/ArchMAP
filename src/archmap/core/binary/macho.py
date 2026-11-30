@@ -167,7 +167,5 @@ def _segment(view: ByteView, cursor: int, is64: bool, base: int) -> dict[str, An
     }
     start = base + fileoff
     if filesize and start + filesize <= view.size:
-        entry["entropy"] = shannon_entropy(
-            view.data[start : start + min(filesize, 1 << 16)]
-        )
+        entry["entropy"] = shannon_entropy(view.data[start : start + min(filesize, 1 << 16)])
     return entry

@@ -70,9 +70,7 @@ def _schema(value: Any, depth: int = 0) -> Any:
                 for key, item_type in described.items():
                     merged.setdefault(key, item_type)
             else:
-                scalar_types.add(
-                    described if isinstance(described, str) else json.dumps(described)
-                )
+                scalar_types.add(described if isinstance(described, str) else json.dumps(described))
         if merged:
             return [merged]
         return [" | ".join(sorted(scalar_types))]
@@ -328,14 +326,20 @@ def _inspect_tar(path: Path) -> dict[str, Any]:
     with tarfile.open(path) as archive:
         members = archive.getmembers()
     kinds = Counter(
-        "dir" if m.isdir() else "symlink" if m.issym() else "hardlink" if m.islnk()
-        else "device" if (m.ischr() or m.isblk()) else "file"
+        "dir"
+        if m.isdir()
+        else "symlink"
+        if m.issym()
+        else "hardlink"
+        if m.islnk()
+        else "device"
+        if (m.ischr() or m.isblk())
+        else "file"
         for m in members
     )
     unsafe = [m.name for m in members if _unsafe_member(m.name)]
     escaping_links = [
-        m.name for m in members
-        if (m.issym() or m.islnk()) and _unsafe_member(m.linkname)
+        m.name for m in members if (m.issym() or m.islnk()) and _unsafe_member(m.linkname)
     ]
     setuid = [m.name for m in members if m.isfile() and m.mode & 0o6000]
     warnings = []

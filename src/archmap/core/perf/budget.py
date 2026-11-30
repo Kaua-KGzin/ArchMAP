@@ -17,6 +17,7 @@ Reducible stages and how each is reduced:
 Every reduction is recorded so the report, a ``QUAL-*`` finding and the CLI
 can say what changed and how to lift the limit.
 """
+
 from __future__ import annotations
 
 import math

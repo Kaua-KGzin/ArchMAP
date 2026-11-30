@@ -199,9 +199,7 @@ def resolve_snapshot(project_root: str | Path, ref: str) -> Snapshot:
         )
 
     if index >= len(refs):
-        raise ValueError(
-            f"Snapshot '{ref}' is out of range — only {len(refs)} snapshot(s) stored."
-        )
+        raise ValueError(f"Snapshot '{ref}' is out of range — only {len(refs)} snapshot(s) stored.")
     return load_snapshot(refs[index]["path"])
 
 

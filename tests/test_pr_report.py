@@ -6,20 +6,38 @@ from archmap.exporters.pr_report import MAX_CHARS, MAX_ROWS, PR_REPORT_MARKER, r
 
 
 def _finding(key: str, message: str, severity: str = "medium", **extra) -> dict:
-    return {"key": key, "category": key.split("|")[0], "severity": severity,
-            "message": message, **extra}
+    return {
+        "key": key,
+        "category": key.split("|")[0],
+        "severity": severity,
+        "message": message,
+        **extra,
+    }
 
 
-def _diff(new=(), resolved=(), lost=(), comparable=True, health=(80, 80), grades=("B", "B"),
-          ratios=(None, None)) -> dict:
+def _diff(
+    new=(),
+    resolved=(),
+    lost=(),
+    comparable=True,
+    health=(80, 80),
+    grades=("B", "B"),
+    ratios=(None, None),
+) -> dict:
     diff: dict = {
-        "architecture": {"baseHealth": health[0], "headHealth": health[1],
-                         "healthDelta": health[1] - health[0]},
+        "architecture": {
+            "baseHealth": health[0],
+            "headHealth": health[1],
+            "healthDelta": health[1] - health[0],
+        },
         "grades": {"base": grades[0], "head": grades[1]},
         "cycles": {"base": 0, "head": 0, "delta": 0},
         "findingsComparable": comparable,
-        "tests": {"baseTestedRatio": ratios[0], "headTestedRatio": ratios[1],
-                  "lostCoverage": list(lost)},
+        "tests": {
+            "baseTestedRatio": ratios[0],
+            "headTestedRatio": ratios[1],
+            "lostCoverage": list(lost),
+        },
     }
     if comparable:
         new_list = list(new)
@@ -45,10 +63,12 @@ def test_render_summary_line_shows_health_and_grades() -> None:
 
 
 def test_render_lists_new_and_resolved() -> None:
-    out = _render(_diff(
-        new=[_finding("god_module|src/a.py", "God module: src/a.py", file="src/a.py")],
-        resolved=[_finding("layer_violation|x|y", "cli → core", source="x", target="y")],
-    ))
+    out = _render(
+        _diff(
+            new=[_finding("god_module|src/a.py", "God module: src/a.py", file="src/a.py")],
+            resolved=[_finding("layer_violation|x|y", "cli → core", source="x", target="y")],
+        )
+    )
     assert "#### New findings (1)" in out
     assert "God module: src/a.py" in out
     assert "`src/a.py`" in out
@@ -57,12 +77,17 @@ def test_render_lists_new_and_resolved() -> None:
 
 
 def test_render_bottlenecks_and_lost_coverage_sections() -> None:
-    out = _render(_diff(
-        new=[_finding("structural_bottleneck|b.py", "Structural bottleneck: b.py", "high",
-                      file="b.py")],
-        lost=[{"file": "c.py", "testedBy": ["tests/test_c.py"]}],
-        ratios=(0.729, 0.701),
-    ))
+    out = _render(
+        _diff(
+            new=[
+                _finding(
+                    "structural_bottleneck|b.py", "Structural bottleneck: b.py", "high", file="b.py"
+                )
+            ],
+            lost=[{"file": "c.py", "testedBy": ["tests/test_c.py"]}],
+            ratios=(0.729, 0.701),
+        )
+    )
     assert "#### New structural bottlenecks (1)" in out
     assert "#### Lost test coverage (1)" in out
     assert "`tests/test_c.py`" in out

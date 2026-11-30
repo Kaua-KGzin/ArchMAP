@@ -402,9 +402,8 @@ def _build_file_diff(base_report: dict, head_report: dict) -> dict:
 
         outgoing_delta = int(head_node.get("outgoing", 0)) - int(base_node.get("outgoing", 0))
         incoming_delta = int(head_node.get("incoming", 0)) - int(base_node.get("incoming", 0))
-        total_delta = (
-            int(head_node.get("complexityConnections", 0))
-            - int(base_node.get("complexityConnections", 0))
+        total_delta = int(head_node.get("complexityConnections", 0)) - int(
+            base_node.get("complexityConnections", 0)
         )
         complexity_delta = float(head_node.get("complexityScore", 0.0)) - float(
             base_node.get("complexityScore", 0.0)
@@ -456,11 +455,7 @@ def _build_file_diff(base_report: dict, head_report: dict) -> dict:
 
 
 def _file_node_map(report: dict) -> dict[str, dict]:
-    return {
-        node["id"]: node
-        for node in report.get("nodes", [])
-        if node.get("type") == "file"
-    }
+    return {node["id"]: node for node in report.get("nodes", []) if node.get("type") == "file"}
 
 
 def _edges_by_source(report: dict) -> dict[str, set[str]]:

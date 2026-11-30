@@ -18,6 +18,7 @@ def test_analyze_git_repo(tmp_git_repo):
     edges = report["edges"]
     assert any(e["source"] == "main.py" and e["target"] == "utils.py" for e in edges)
 
+
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not found")
 def test_analyze_empty_git_repo(tmp_git_repo):
     # No commits, just git init

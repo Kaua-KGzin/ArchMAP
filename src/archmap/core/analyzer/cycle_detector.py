@@ -107,9 +107,7 @@ def enrich_cycles(
     return enriched
 
 
-def _compute_finish_order(
-    file_node_ids: list[str], adjacency: dict[str, list[str]]
-) -> list[str]:
+def _compute_finish_order(file_node_ids: list[str], adjacency: dict[str, list[str]]) -> list[str]:
     visited: set[str] = set()
     finish_order: list[str] = []
 

@@ -13,8 +13,7 @@ class ParserPlugin(Protocol):
     extensions: list[str]
     language: str
 
-    def parse(self, source_code: str) -> list[Any]:
-        ...
+    def parse(self, source_code: str) -> list[Any]: ...
 
     def resolve(
         self,
@@ -22,8 +21,7 @@ class ParserPlugin(Protocol):
         file_id: str,
         file_ids: set[str],
         **kwargs: Any,
-    ) -> list[Dependency]:
-        ...
+    ) -> list[Dependency]: ...
 
 
 class LanguageRegistry:

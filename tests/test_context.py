@@ -127,14 +127,17 @@ def test_file_name_match_beats_body_repetition(tmp_path: Path) -> None:
 def test_adjacent_task_words_match_compound_identifiers(tmp_path: Path, target: str) -> None:
     """'sale return' finds SaleReturn / sale_return, not every file that says 'sale'."""
     sale = "class Sale:\n    def total(self, sale):\n        return sale.items  # sale total\n"
-    report = _write(tmp_path, {
-        **_filler(40),
-        "domain/__init__.py": "",
-        target: "class Refund:\n    reason: str = ''\n",
-        "domain/sale.py": sale * 15,
-        "domain/sale_item.py": sale * 5,
-        "domain/payment.py": "# sale payment\n" * 5,
-    })
+    report = _write(
+        tmp_path,
+        {
+            **_filler(40),
+            "domain/__init__.py": "",
+            target: "class Refund:\n    reason: str = ''\n",
+            "domain/sale.py": sale * 15,
+            "domain/sale_item.py": sale * 5,
+            "domain/payment.py": "# sale payment\n" * 5,
+        },
+    )
     task = "add a field to the sale return flow"
     result = rank_relevant_files(report, task, budget_tokens=100_000)
     assert _position(result, target) == 1
@@ -142,9 +145,12 @@ def test_adjacent_task_words_match_compound_identifiers(tmp_path: Path, target: 
 
 def test_code_keywords_in_the_task_still_count(tmp_path: Path) -> None:
     """'return' is noise in code but a real word in a task ("sale return")."""
-    assert "return" in rank_relevant_files(
-        _write(tmp_path, {"a.py": "x = 1\n"}), "sale return flow"
-    )["queryTerms"]
+    assert (
+        "return"
+        in rank_relevant_files(_write(tmp_path, {"a.py": "x = 1\n"}), "sale return flow")[
+            "queryTerms"
+        ]
+    )
 
 
 def test_neighbor_share_does_not_inflate_matched_hubs(tmp_path: Path) -> None:
@@ -189,9 +195,7 @@ def test_budget_is_not_padded_with_barely_relevant_files(tmp_path: Path) -> None
     best = result["files"][0]
     assert best["file"] == "pkg/fingerprint.py"
     floor = best["score"] * 0.15
-    assert all(
-        item["score"] >= floor for item in result["files"] if item["role"] == "neighbor"
-    )
+    assert all(item["score"] >= floor for item in result["files"] if item["role"] == "neighbor")
     # A weak match of its own still counts: it mentions the task.
     assert _position(result, "other/notes.py") is not None
 

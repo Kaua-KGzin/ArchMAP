@@ -184,9 +184,7 @@ def test_run_expose_no_findings(monkeypatch, capsys) -> None:
 def test_run_expose_snapshot_flag_persists_the_report(monkeypatch, tmp_path, capsys) -> None:
     _patch_pipeline(monkeypatch)
 
-    exit_code = cli_commands.run_expose(
-        _base_args(path=str(tmp_path), snapshot=True, json=True)
-    )
+    exit_code = cli_commands.run_expose(_base_args(path=str(tmp_path), snapshot=True, json=True))
 
     assert exit_code == 0
     stored = list((tmp_path / ".archmap" / "network").glob("*.json"))

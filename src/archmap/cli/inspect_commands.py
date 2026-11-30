@@ -98,52 +98,68 @@ def _yes(value: Any) -> str:
 def _print_file_report(report: dict[str, Any]) -> None:
     fmt = report["format"]
     print(f"[ok] {report['path']}")
-    print(f"  Type: {fmt['description']} ({fmt['format']}, {fmt['category']}), "
-          f"{_human_size(report['size'])}")
+    print(
+        f"  Type: {fmt['description']} ({fmt['format']}, {fmt['category']}), "
+        f"{_human_size(report['size'])}"
+    )
     print(f"  SHA-256: {report['hashes']['sha256']}")
     details = report.get("details") or {}
     if fmt["format"] == "elf" and details:
-        print(f"  Header: {details['class']} {details['machine']} {details['type']}, "
-              f"entry {details['entryPoint']}")
+        print(
+            f"  Header: {details['class']} {details['machine']} {details['type']}, "
+            f"entry {details['entryPoint']}"
+        )
         if details.get("interpreter"):
             print(f"  Interpreter: {details['interpreter']}")
         print(f"  Libraries: {', '.join(details['neededLibraries']) or '(none)'}")
-        print(f"  Symbols: {details['importedSymbolCount']} imported, "
-              f"{details['exportedSymbolCount']} exported")
+        print(
+            f"  Symbols: {details['importedSymbolCount']} imported, "
+            f"{details['exportedSymbolCount']} exported"
+        )
         h = details["hardening"]
-        print(f"  Hardening: NX {_yes(h['nx'])} | PIE {h['pie']} | RELRO {h['relro']} | "
-              f"canary {_yes(h['stackCanary'])} | FORTIFY {_yes(h['fortifySource'])} | "
-              f"stripped {_yes(h['stripped'])}")
+        print(
+            f"  Hardening: NX {_yes(h['nx'])} | PIE {h['pie']} | RELRO {h['relro']} | "
+            f"canary {_yes(h['stackCanary'])} | FORTIFY {_yes(h['fortifySource'])} | "
+            f"stripped {_yes(h['stripped'])}"
+        )
         if details.get("language"):
             print(f"  Language hint: {details['language']}")
     elif fmt["format"] == "pe" and details:
-        print(f"  Header: {details['format']} {details['machine']} {details['kind']}, "
-              f"{details['subsystem']}, compiled {details['compiledAt']}"
-              f"{', .NET' if details['dotnet'] else ''}")
-        print(f"  Libraries: {', '.join(details['importedLibraries']) or '(none)'} "
-              f"({details['importedFunctionCount']} imported functions)")
+        print(
+            f"  Header: {details['format']} {details['machine']} {details['kind']}, "
+            f"{details['subsystem']}, compiled {details['compiledAt']}"
+            f"{', .NET' if details['dotnet'] else ''}"
+        )
+        print(
+            f"  Libraries: {', '.join(details['importedLibraries']) or '(none)'} "
+            f"({details['importedFunctionCount']} imported functions)"
+        )
         if details.get("exports"):
-            print(f"  Exports: {details['exports']['nameCount']} "
-                  f"({details['exports']['dllName']})")
+            print(f"  Exports: {details['exports']['nameCount']} ({details['exports']['dllName']})")
         h = details["hardening"]
         print("  Hardening: " + " | ".join(f"{key} {_yes(value)}" for key, value in h.items()))
         if details.get("packers"):
             print(f"  Packer: {', '.join(details['packers'])}")
     elif fmt["format"] in ("macho", "macho-fat") and details:
-        images = [details] if not details.get("universal") else [
-            a["image"] for a in details.get("architectures", []) if "image" in a
-        ]
+        images = (
+            [details]
+            if not details.get("universal")
+            else [a["image"] for a in details.get("architectures", []) if "image" in a]
+        )
         for image in images:
             print(f"  Image: {image['class']} {image['cpu']} {image['fileType']}")
             libs = ", ".join(lib["name"] for lib in image["linkedLibraries"])
             print(f"    Libraries: {libs or '(none)'}")
-            print("    Hardening: " + " | ".join(
-                f"{key} {_yes(value)}" for key, value in image["hardening"].items()
-            ))
+            print(
+                "    Hardening: "
+                + " | ".join(f"{key} {_yes(value)}" for key, value in image["hardening"].items())
+            )
     elif fmt["format"] == "wasm" and details:
-        print(f"  Module: {len(details['imports'])} imports from "
-              f"{', '.join(details['importModules']) or '(none)'}; "
-              f"{len(details['exports'])} exports; {details['definedFunctionCount']} functions")
+        print(
+            f"  Module: {len(details['imports'])} imports from "
+            f"{', '.join(details['importModules']) or '(none)'}; "
+            f"{len(details['exports'])} exports; {details['definedFunctionCount']} functions"
+        )
         if details.get("toolchain"):
             print(f"  Toolchain: {details['toolchain']}")
 
@@ -172,8 +188,10 @@ def _print_data_summary(data: dict[str, Any]) -> None:
         print(f"  Data ({kind}): {data['error']}")
         return
     if kind == "sqlite":
-        print(f"  SQLite: {data['tableCount']} table(s), {data['viewCount']} view(s), "
-              f"{data['indexCount']} index(es)")
+        print(
+            f"  SQLite: {data['tableCount']} table(s), {data['viewCount']} view(s), "
+            f"{data['indexCount']} index(es)"
+        )
         for table in data["tables"][:15]:
             cols = ", ".join(f"{c['name']}:{c['type']}" for c in table["columns"][:8])
             rows = f"{table.get('rows')} rows" if table["type"] == "table" else "view"
@@ -185,25 +203,35 @@ def _print_data_summary(data: dict[str, Any]) -> None:
         schema = json.dumps(data.get("schema"))
         print(f"  {kind.upper()} schema: {schema[:300]}{'…' if len(schema) > 300 else ''}")
     elif kind == "tar":
-        print(f"  Tar: {data['members']} members {data['memberTypes']}, "
-              f"{_human_size(data['totalSize'])}")
+        print(
+            f"  Tar: {data['members']} members {data['memberTypes']}, "
+            f"{_human_size(data['totalSize'])}"
+        )
     elif kind == "gzip":
-        print(f"  Gzip: original name {data.get('originalName')}, "
-              f"{_human_size(data['uncompressedSizeMod32'])} uncompressed")
+        print(
+            f"  Gzip: original name {data.get('originalName')}, "
+            f"{_human_size(data['uncompressedSizeMod32'])} uncompressed"
+        )
     else:
-        print(f"  Archive ({kind}): {data.get('entries')} entries, "
-              f"{_human_size(int(data.get('uncompressedSize', 0)))} uncompressed, "
-              f"ratio {data.get('compressionRatio')}:1")
+        print(
+            f"  Archive ({kind}): {data.get('entries')} entries, "
+            f"{_human_size(int(data.get('uncompressedSize', 0)))} uncompressed, "
+            f"ratio {data.get('compressionRatio')}:1"
+        )
         android = data.get("android")
         if android:
-            print(f"    Android: dex {android['dexFiles']}, ABIs {android['abis']}, "
-                  f"{len(android['nativeLibraries'])} native libraries")
+            print(
+                f"    Android: dex {android['dexFiles']}, ABIs {android['abis']}, "
+                f"{len(android['nativeLibraries'])} native libraries"
+            )
 
 
 def _print_inventory(result: dict[str, Any]) -> None:
     truncated = " (truncated)" if result["truncated"] else ""
-    print(f"[ok] {result['root']}: {result['filesScanned']} files{truncated}, "
-          f"{_human_size(result['totalSize'])}")
+    print(
+        f"[ok] {result['root']}: {result['filesScanned']} files{truncated}, "
+        f"{_human_size(result['totalSize'])}"
+    )
     print("  By format: " + ", ".join(f"{k} {v}" for k, v in result["byFormat"].items()))
     binaries = result["binaries"]
     if binaries:
@@ -285,10 +313,12 @@ def run_audit(args: argparse.Namespace) -> int:
     else:
         git = "git-aware" if result["gitAware"] else "not a git repository"
         print(f"[ok] Audited {result['filesScanned']} text files in {result['root']} ({git})")
-        print(f"  Secrets: {result['secretFindings']} "
-              f"| Data flow: {result.get('taintFindings', 0)} "
-              f"| Code: {result.get('codeFindings', 0)} "
-              f"| Agent config: {result['agentFindings']}")
+        print(
+            f"  Secrets: {result['secretFindings']} "
+            f"| Data flow: {result.get('taintFindings', 0)} "
+            f"| Code: {result.get('codeFindings', 0)} "
+            f"| Agent config: {result['agentFindings']}"
+        )
         _print_findings(result["findings"])
         for note in result["limitations"]:
             print(f"  [note] {note}")
@@ -314,11 +344,15 @@ def run_context(args: argparse.Namespace) -> int:
     if not result["files"]:
         print("[info] No files matched; use code identifiers in the task description.")
         return 0
-    print(f"[ok] {len(result['files'])} file(s), ~{result['usedTokens']} tokens "
-          f"(budget {result['budgetTokens']}) for: {result['task']}")
+    print(
+        f"[ok] {len(result['files'])} file(s), ~{result['usedTokens']} tokens "
+        f"(budget {result['budgetTokens']}) for: {result['task']}"
+    )
     for index, item in enumerate(result["files"], start=1):
-        print(f"  {index:>2}. {item['file']}  [{item['role']}, ~{item['estimatedTokens']} tokens, "
-              f"{item['dependents']} dependents]")
+        print(
+            f"  {index:>2}. {item['file']}  [{item['role']}, ~{item['estimatedTokens']} tokens, "
+            f"{item['dependents']} dependents]"
+        )
         if item.get("excerpt"):
             spans = ", ".join(f"{r['start']}-{r['end']}" for r in item["excerpt"])
             print(f"        excerpt: read lines {spans} (whole file ~{item['fileTokens']} tokens)")
@@ -346,15 +380,18 @@ def build_command_catalog(parser: argparse.ArgumentParser) -> dict[str, Any]:
             for sub_action in subparser._actions:
                 if isinstance(sub_action, argparse._HelpAction):
                     continue
-                options.append({
-                    "name": sub_action.option_strings or [sub_action.dest],
-                    "positional": not sub_action.option_strings,
-                    "help": sub_action.help,
-                    "default": None if sub_action.default is argparse.SUPPRESS
-                    else sub_action.default,
-                    "choices": list(sub_action.choices) if sub_action.choices else None,
-                    "takesValue": sub_action.nargs != 0,
-                })
+                options.append(
+                    {
+                        "name": sub_action.option_strings or [sub_action.dest],
+                        "positional": not sub_action.option_strings,
+                        "help": sub_action.help,
+                        "default": None
+                        if sub_action.default is argparse.SUPPRESS
+                        else sub_action.default,
+                        "choices": list(sub_action.choices) if sub_action.choices else None,
+                        "takesValue": sub_action.nargs != 0,
+                    }
+                )
             commands.append({"name": name, "help": helps.get(name), "options": options})
     return {"tool": "archmap", "version": __version__, "commands": commands}
 

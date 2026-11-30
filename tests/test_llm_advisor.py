@@ -32,6 +32,7 @@ def _capture_url() -> list[str]:
 
 # ── URL construction per provider ────────────────────────────────────────────
 
+
 def test_ollama_uses_v1_chat_completions():
     urls, fake = _capture_url()
     with patch("urllib.request.urlopen", side_effect=fake):
@@ -69,6 +70,7 @@ def test_custom_lm_studio_url():
 
 
 # ── Response parsing ──────────────────────────────────────────────────────────
+
 
 def test_ollama_returns_advice_text():
     with patch("urllib.request.urlopen", return_value=_mock_openai_response("Fix your cycles.")):

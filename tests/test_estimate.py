@@ -63,9 +63,21 @@ def test_estimate_json_in_subprocess_has_clean_stdout(tmp_path: Path) -> None:
     env = os.environ.copy()
     env["PYTHONPATH"] = str(repo_root / "src") + os.pathsep + env.get("PYTHONPATH", "")
     result = subprocess.run(
-        [sys.executable, "-m", "archmap.cli.main", "analyze", str(tmp_path),
-         "--estimate", "--format", "json"],
-        cwd=repo_root, env=env, capture_output=True, text=True, check=False,
+        [
+            sys.executable,
+            "-m",
+            "archmap.cli.main",
+            "analyze",
+            str(tmp_path),
+            "--estimate",
+            "--format",
+            "json",
+        ],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert result.returncode == 0
     assert json.loads(result.stdout)["files"] == 10

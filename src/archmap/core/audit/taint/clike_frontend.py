@@ -28,63 +28,163 @@ from archmap.core.audit.taint.model import (
 from archmap.core.parser._text import strip_comments
 
 LANGUAGE_BY_EXT = {
-    ".js": "js", ".jsx": "js", ".mjs": "js", ".cjs": "js",
-    ".ts": "js", ".tsx": "js", ".mts": "js", ".cts": "js",
+    ".js": "js",
+    ".jsx": "js",
+    ".mjs": "js",
+    ".cjs": "js",
+    ".ts": "js",
+    ".tsx": "js",
+    ".mts": "js",
+    ".cts": "js",
     ".cs": "csharp",
     ".java": "java",
 }
 
 _IDENT = r"[A-Za-z_$][\w$]*"
 _CONTROL = {
-    "if", "for", "foreach", "while", "switch", "catch", "using", "lock", "fixed", "return",
-    "else", "do", "try", "finally", "when", "synchronized", "with", "await", "typeof", "sizeof",
-    "nameof", "new", "throw", "case", "in", "of",
+    "if",
+    "for",
+    "foreach",
+    "while",
+    "switch",
+    "catch",
+    "using",
+    "lock",
+    "fixed",
+    "return",
+    "else",
+    "do",
+    "try",
+    "finally",
+    "when",
+    "synchronized",
+    "with",
+    "await",
+    "typeof",
+    "sizeof",
+    "nameof",
+    "new",
+    "throw",
+    "case",
+    "in",
+    "of",
 }
 _KEYWORDS = _CONTROL | {
-    "const", "let", "var", "function", "async", "this", "super", "null", "undefined", "true",
-    "false", "void", "public", "private", "protected", "internal", "static", "readonly",
-    "final", "string", "int", "long", "bool", "boolean", "double", "float", "decimal",
-    "object", "dynamic", "as", "is", "instanceof", "out", "ref", "params", "default", "yield",
-    "base", "class", "interface", "struct", "record", "enum", "extends", "implements", "where",
-    "get", "set", "init", "value", "type", "keyof", "any", "unknown", "never", "number",
-    "String", "Integer", "Long", "Boolean", "Object", "char", "byte", "short", "Task",
+    "const",
+    "let",
+    "var",
+    "function",
+    "async",
+    "this",
+    "super",
+    "null",
+    "undefined",
+    "true",
+    "false",
+    "void",
+    "public",
+    "private",
+    "protected",
+    "internal",
+    "static",
+    "readonly",
+    "final",
+    "string",
+    "int",
+    "long",
+    "bool",
+    "boolean",
+    "double",
+    "float",
+    "decimal",
+    "object",
+    "dynamic",
+    "as",
+    "is",
+    "instanceof",
+    "out",
+    "ref",
+    "params",
+    "default",
+    "yield",
+    "base",
+    "class",
+    "interface",
+    "struct",
+    "record",
+    "enum",
+    "extends",
+    "implements",
+    "where",
+    "get",
+    "set",
+    "init",
+    "value",
+    "type",
+    "keyof",
+    "any",
+    "unknown",
+    "never",
+    "number",
+    "String",
+    "Integer",
+    "Long",
+    "Boolean",
+    "Object",
+    "char",
+    "byte",
+    "short",
+    "Task",
 }
 # `)` + optional TS return type / Java throws / C# generic constraints, at the end.
-_HEADER_TAIL = re.compile(
-    r"\)\s*(?::\s*[^(){};=]+?)?\s*(?:throws\s+[\w.,\s]+)?(?:where\s+[^{]+)?$"
-)
-_EXPR_BODIED = re.compile(r"^(?P<head>[^=]*?\)(?:\s*:\s*[^=(){};]+?)?)\s*=>\s*(?P<body>.+)$",
-                          re.S)
+_HEADER_TAIL = re.compile(r"\)\s*(?::\s*[^(){};=]+?)?\s*(?:throws\s+[\w.,\s]+)?(?:where\s+[^{]+)?$")
+_EXPR_BODIED = re.compile(r"^(?P<head>[^=]*?\)(?:\s*:\s*[^=(){};]+?)?)\s*=>\s*(?P<body>.+)$", re.S)
 _TS_TYPE_LITERAL = re.compile(r"(<\s*|\)\s*:\s*)\{([^{}]*)\}")
-_TYPE_KEYWORDS = re.compile(
-    r"\b(?:class|interface|struct|enum|record|namespace|module|type)\b"
-)
+_TYPE_KEYWORDS = re.compile(r"\b(?:class|interface|struct|enum|record|namespace|module|type)\b")
 
 # --------------------------------------------------------------------------- sources
 
 _EXPR_SOURCES: dict[str, list[tuple[re.Pattern[str], str]]] = {
     "js": [
-        (re.compile(r"\b(?:req|request|ctx\.request)\.(?:query|body|params|headers|cookies|"
-                    r"signedCookies|files?)\b"), "HTTP input"),
-        (re.compile(r"\b(?:window\.|document\.)?location\.(?:search|hash|href|pathname)\b"),
-         BROWSER_PREFIX + "URL"),
+        (
+            re.compile(
+                r"\b(?:req|request|ctx\.request)\.(?:query|body|params|headers|cookies|"
+                r"signedCookies|files?)\b"
+            ),
+            "HTTP input",
+        ),
+        (
+            re.compile(r"\b(?:window\.|document\.)?location\.(?:search|hash|href|pathname)\b"),
+            BROWSER_PREFIX + "URL",
+        ),
         (re.compile(r"\bdocument\.(?:URL|documentURI|referrer|cookie)\b"), BROWSER_PREFIX + "DOM"),
         (re.compile(r"\bwindow\.name\b"), BROWSER_PREFIX + "window.name"),
         (re.compile(r"\bprocess\.argv\b"), LOCAL_PREFIX + "process.argv"),
     ],
     "csharp": [
-        (re.compile(r"\b(?:HttpContext\.)?Request\.(?:Query|Form|Headers|Cookies|RouteValues|"
-                    r"Body|QueryString|Path)\b"), "HTTP input"),
+        (
+            re.compile(
+                r"\b(?:HttpContext\.)?Request\.(?:Query|Form|Headers|Cookies|RouteValues|"
+                r"Body|QueryString|Path)\b"
+            ),
+            "HTTP input",
+        ),
         (re.compile(r"\bConsole\.ReadLine\s*\(\s*\)"), LOCAL_PREFIX + "Console.ReadLine()"),
-        (re.compile(r"\bEnvironment\.GetCommandLineArgs\s*\(\s*\)"),
-         LOCAL_PREFIX + "command line"),
+        (re.compile(r"\bEnvironment\.GetCommandLineArgs\s*\(\s*\)"), LOCAL_PREFIX + "command line"),
     ],
     "java": [
-        (re.compile(r"\.\s*(?:getParameter|getParameterValues|getParameterMap|getHeader|"
-                    r"getHeaders|getQueryString|getCookies|getPathInfo|getRequestURI|"
-                    r"getInputStream|getReader)\s*\("), "HTTP input"),
-        (re.compile(r"\bnew\s+Scanner\s*\(\s*System\.in\s*\)|\bSystem\.in\b"),
-         LOCAL_PREFIX + "System.in"),
+        (
+            re.compile(
+                r"\.\s*(?:getParameter|getParameterValues|getParameterMap|getHeader|"
+                r"getHeaders|getQueryString|getCookies|getPathInfo|getRequestURI|"
+                r"getInputStream|getReader)\s*\("
+            ),
+            "HTTP input",
+        ),
+        (
+            re.compile(r"\bnew\s+Scanner\s*\(\s*System\.in\s*\)|\bSystem\.in\b"),
+            LOCAL_PREFIX + "System.in",
+        ),
     ],
 }
 
@@ -98,8 +198,10 @@ _PARAM_SOURCES: dict[str, re.Pattern[str]] = {
 }
 # ASP.NET minimal-API endpoint lambdas / controller actions: string and DTO
 # parameters carry request data; injected services do not.
-_DTO_TYPE = re.compile(r"^(?:string\??|[\w.]*(?:Request|Dto|DTO|Input|Command|Body|Form|"
-                       r"Query|Model|Payload)\??)$")
+_DTO_TYPE = re.compile(
+    r"^(?:string\??|[\w.]*(?:Request|Dto|DTO|Input|Command|Body|Form|"
+    r"Query|Model|Payload)\??)$"
+)
 _MINIMAL_API = re.compile(r"\.Map(?:Get|Post|Put|Delete|Patch|Methods)?\s*\(")
 _ENDPOINT_LAMBDA = {
     "csharp": _MINIMAL_API,
@@ -129,43 +231,69 @@ def _s(pattern: str, kind: str, arg: int = 0, bare_only: bool = False) -> _Sink:
 _CALL_SINKS: dict[str, list[_Sink]] = {
     "js": [
         _s(r"\.(?:query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe)\s*\(", "sql"),
-        _s(r"(?:(?<![\w$.])|\b(?:child_process|cp|childProcess)\.)(?:exec|execSync)\s*\(",
-           "command"),
-        _s(r"(?<![\w$.])eval\s*\(|\bvm\.(?:runInNewContext|runInThisContext|runInContext)\s*\(",
-           "code"),
+        _s(
+            r"(?:(?<![\w$.])|\b(?:child_process|cp|childProcess)\.)(?:exec|execSync)\s*\(",
+            "command",
+        ),
+        _s(
+            r"(?<![\w$.])eval\s*\(|\bvm\.(?:runInNewContext|runInThisContext|runInContext)\s*\(",
+            "code",
+        ),
         _s(r"\bnew\s+Function\s*\(", "code", -1),
         _s(r"\bdocument\.write(?:ln)?\s*\(", "xss"),
         _s(r"\.insertAdjacentHTML\s*\(", "xss", 1),
-        _s(r"\bfs(?:\.promises)?\.(?:readFile|readFileSync|writeFile|writeFileSync|appendFile|"
-           r"appendFileSync|createReadStream|createWriteStream|unlink|unlinkSync|rm|rmSync|"
-           r"readdir|readdirSync|open|openSync)\s*\(|(?<![\w$.])(?:readFile|writeFile|"
-           r"createReadStream|createWriteStream|unlink)\s*\(", "path"),
+        _s(
+            r"\bfs(?:\.promises)?\.(?:readFile|readFileSync|writeFile|writeFileSync|appendFile|"
+            r"appendFileSync|createReadStream|createWriteStream|unlink|unlinkSync|rm|rmSync|"
+            r"readdir|readdirSync|open|openSync)\s*\(|(?<![\w$.])(?:readFile|writeFile|"
+            r"createReadStream|createWriteStream|unlink)\s*\(",
+            "path",
+        ),
         _s(r"\bres\.(?:sendFile|download)\s*\(", "path"),
-        _s(r"(?<![\w$.])fetch\s*\(|\baxios(?:\.(?:get|post|put|delete|patch|head|request))?\s*\(|"
-           r"\bgot(?:\.(?:get|post|put|delete|patch))?\s*\(|\bhttps?\.(?:get|request)\s*\(|"
-           r"\bhttpService\.(?:get|post|put|delete|patch|request)\s*\(", "ssrf"),
+        _s(
+            r"(?<![\w$.])fetch\s*\(|\baxios(?:\.(?:get|post|put|delete|patch|head|request))?\s*\(|"
+            r"\bgot(?:\.(?:get|post|put|delete|patch))?\s*\(|\bhttps?\.(?:get|request)\s*\(|"
+            r"\bhttpService\.(?:get|post|put|delete|patch|request)\s*\(",
+            "ssrf",
+        ),
         _s(r"\bres\.redirect\s*\(|\blocation\.(?:assign|replace)\s*\(", "redirect", -1),
-        _s(r"\bNextResponse\.redirect\s*\(|(?<![\w$.])(?:redirect|permanentRedirect)\s*\(",
-           "redirect"),
-        _s(r"\.(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|"
-           r"deleteOne|deleteMany|countDocuments)\s*\(", "nosql", 0, bare_only=True),
+        _s(
+            r"\bNextResponse\.redirect\s*\(|(?<![\w$.])(?:redirect|permanentRedirect)\s*\(",
+            "redirect",
+        ),
+        _s(
+            r"\.(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|"
+            r"deleteOne|deleteMany|countDocuments)\s*\(",
+            "nosql",
+            0,
+            bare_only=True,
+        ),
         _s(r"\bnew\s+RegExp\s*\(|(?<![\w$.])RegExp\s*\(", "regex"),
     ],
     "csharp": [
         _s(r"\.(?:FromSqlRaw|ExecuteSqlRaw|ExecuteSqlRawAsync|SqlQueryRaw)\s*\(", "sql"),
         _s(r"\bnew\s+(?:Sql|Npgsql|MySql|Sqlite|SQLite|Oracle)Command\s*\(", "sql"),
-        _s(r"\.(?:Query|QueryAsync|QueryFirst\w*|QuerySingle\w*|QueryMultiple\w*|"
-           r"ExecuteScalar\w*|ExecuteReader\w*)(?:<[^>()]*>)?\s*\(", "sql"),
+        _s(
+            r"\.(?:Query|QueryAsync|QueryFirst\w*|QuerySingle\w*|QueryMultiple\w*|"
+            r"ExecuteScalar\w*|ExecuteReader\w*)(?:<[^>()]*>)?\s*\(",
+            "sql",
+        ),
         _s(r"\bProcess\.Start\s*\(|\bnew\s+ProcessStartInfo\s*\(", "command", -2),
         _s(r"\bCSharpScript\.(?:EvaluateAsync|RunAsync|Create)\s*\(", "code"),
-        _s(r"\bFile\.(?:ReadAllText|ReadAllBytes|ReadAllLines|ReadLines|OpenRead|OpenWrite|Open|"
-           r"OpenText|Delete|WriteAllText|WriteAllBytes|WriteAllLines|AppendAllText|Copy|Move|"
-           r"Create)(?:Async)?\s*\(|\bDirectory\.(?:Delete|GetFiles|EnumerateFiles|"
-           r"GetDirectories)\s*\(|\bnew\s+(?:FileStream|StreamReader|StreamWriter)\s*\(|"
-           r"\bPhysicalFile\s*\(|\bResults\.File\s*\(", "path"),
-        _s(r"\.(?:GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|"
-           r"DeleteAsync|PatchAsync|GetFromJsonAsync|PostAsJsonAsync|PutAsJsonAsync)\s*\(|"
-           r"\bWebRequest\.Create\s*\(", "ssrf"),
+        _s(
+            r"\bFile\.(?:ReadAllText|ReadAllBytes|ReadAllLines|ReadLines|OpenRead|OpenWrite|Open|"
+            r"OpenText|Delete|WriteAllText|WriteAllBytes|WriteAllLines|AppendAllText|Copy|Move|"
+            r"Create)(?:Async)?\s*\(|\bDirectory\.(?:Delete|GetFiles|EnumerateFiles|"
+            r"GetDirectories)\s*\(|\bnew\s+(?:FileStream|StreamReader|StreamWriter)\s*\(|"
+            r"\bPhysicalFile\s*\(|\bResults\.File\s*\(",
+            "path",
+        ),
+        _s(
+            r"\.(?:GetAsync|GetStringAsync|GetByteArrayAsync|GetStreamAsync|PostAsync|PutAsync|"
+            r"DeleteAsync|PatchAsync|GetFromJsonAsync|PostAsJsonAsync|PutAsJsonAsync)\s*\(|"
+            r"\bWebRequest\.Create\s*\(",
+            "ssrf",
+        ),
         _s(r"(?<![\w.])Redirect(?:Permanent)?\s*\(|\bResults\.Redirect\s*\(", "redirect"),
         _s(r"\bHtml\.Raw\s*\(|\bnew\s+HtmlString\s*\(", "xss"),
         _s(r"\.Deserialize\s*\(", "deserialization"),
@@ -173,20 +301,33 @@ _CALL_SINKS: dict[str, list[_Sink]] = {
         _s(r"\bRegex\.(?:IsMatch|Match|Matches|Replace|Split)\s*\(", "regex", 1),
     ],
     "java": [
-        _s(r"\.(?:executeQuery|executeUpdate|executeLargeUpdate|execute|addBatch|"
-           r"prepareStatement|prepareCall|createQuery|createNativeQuery|createSQLQuery|"
-           r"queryForObject|queryForList|queryForMap|queryForRowSet|query|update|"
-           r"batchUpdate)\s*\(", "sql"),
+        _s(
+            r"\.(?:executeQuery|executeUpdate|executeLargeUpdate|execute|addBatch|"
+            r"prepareStatement|prepareCall|createQuery|createNativeQuery|createSQLQuery|"
+            r"queryForObject|queryForList|queryForMap|queryForRowSet|query|update|"
+            r"batchUpdate)\s*\(",
+            "sql",
+        ),
         _s(r"\bRuntime\.getRuntime\s*\(\s*\)\s*\.exec\s*\(", "command"),
         _s(r"\bnew\s+ProcessBuilder\s*\(|\.command\s*\(", "command", -2),
-        _s(r"\bnew\s+(?:File|FileInputStream|FileOutputStream|FileReader|FileWriter|"
-           r"RandomAccessFile)\s*\(|\b(?:Paths\.get|Path\.of)\s*\(", "path", -2),
-        _s(r"\bFiles\.(?:readAllBytes|readAllLines|readString|lines|newInputStream|"
-           r"newOutputStream|newBufferedReader|delete|deleteIfExists|write|writeString|copy|"
-           r"move)\s*\(", "path"),
-        _s(r"\bnew\s+URL\s*\(|\brestTemplate\.(?:getForObject|getForEntity|postForObject|"
-           r"postForEntity|exchange|put|delete)\s*\(|\bWebClient\b[^;]*\.uri\s*\(|"
-           r"\bURI\.create\s*\(", "ssrf"),
+        _s(
+            r"\bnew\s+(?:File|FileInputStream|FileOutputStream|FileReader|FileWriter|"
+            r"RandomAccessFile)\s*\(|\b(?:Paths\.get|Path\.of)\s*\(",
+            "path",
+            -2,
+        ),
+        _s(
+            r"\bFiles\.(?:readAllBytes|readAllLines|readString|lines|newInputStream|"
+            r"newOutputStream|newBufferedReader|delete|deleteIfExists|write|writeString|copy|"
+            r"move)\s*\(",
+            "path",
+        ),
+        _s(
+            r"\bnew\s+URL\s*\(|\brestTemplate\.(?:getForObject|getForEntity|postForObject|"
+            r"postForEntity|exchange|put|delete)\s*\(|\bWebClient\b[^;]*\.uri\s*\(|"
+            r"\bURI\.create\s*\(",
+            "ssrf",
+        ),
         _s(r"\.sendRedirect\s*\(", "redirect"),
         _s(r"\.getWriter\s*\(\s*\)\s*\.(?:write|print|println|printf)\s*\(", "xss"),
         _s(r"\bnew\s+(?:ObjectInputStream|XMLDecoder)\s*\(", "deserialization"),
@@ -354,7 +495,7 @@ def _url_head(arg: str) -> str | None:
         return None if text[1:2].isspace() or text[1:2] == "/" else text
     if text[:2] in ('$"', '@"') or text[:1] in "\"'":
         start = text.find('"') if text[:1] in "$@" else 0
-        body = text[start + 1:]
+        body = text[start + 1 :]
         if text[:1] == "$" and body[:1] == "{":
             close = _match_close(body, 0)
             return body[1:close]
@@ -384,7 +525,7 @@ def _split_assignment(text: str) -> tuple[str, str, str] | None:
                 op, start = prev + "=", i - 1
             elif prev == "?" and i >= 2 and text[i - 2] == "?":
                 op, start = "??=", i - 2
-            return text[:start], op, text[i + 1:]
+            return text[:start], op, text[i + 1 :]
     return None
 
 
@@ -552,11 +693,16 @@ class _Lowerer:
             position = len(params) - 1
             if param_source.search(raw):
                 tainted[position] = f"request parameter `{param}` of {name}() (HTTP input)"
-            elif (minimal_api or (self.controller and "public" in header)) and type_name and \
-                    _DTO_TYPE.match(type_name):
+            elif (
+                (minimal_api or (self.controller and "public" in header))
+                and type_name
+                and _DTO_TYPE.match(type_name)
+            ):
                 tainted[position] = f"endpoint parameter `{param}` of {name}() (HTTP input)"
         if (
-            self.language == "js" and name in _NEXT_HANDLERS and params
+            self.language == "js"
+            and name in _NEXT_HANDLERS
+            and params
             and _NEXT_ROUTE_FILE.search(self.file)
         ):
             tainted.setdefault(0, f"Next.js route handler `{params[0]}` of {name}() (HTTP input)")
@@ -584,7 +730,7 @@ class _Lowerer:
                 if depth == 0:
                     open_index = k
                     break
-        params_text = work[open_index + 1: close]
+        params_text = work[open_index + 1 : close]
         before = work[:open_index]
         ident = re.search(r"(" + _IDENT + r")\s*(?:<[^()]*>)?\s*$", before)
         name = ident.group(1) if ident else ""
@@ -594,8 +740,9 @@ class _Lowerer:
 
     @staticmethod
     def _name_before(text: str) -> str:
-        assign = re.search(r"(" + _IDENT + r")\s*(?::[^=]*)?=\s*(?:async\s*)?(?:function\s*)?$",
-                           text.strip())
+        assign = re.search(
+            r"(" + _IDENT + r")\s*(?::[^=]*)?=\s*(?:async\s*)?(?:function\s*)?$", text.strip()
+        )
         if assign:
             return assign.group(1)
         prop = re.search(r"(" + _IDENT + r")\s*:\s*(?:async\s*)?(?:function\s*)?$", text.strip())
@@ -605,8 +752,12 @@ class _Lowerer:
         text = re.sub(r"@\w+(?:\.\w+)*\s*(?:\([^()]*\))?", " ", raw)  # TS/Java decorators
         text = re.sub(r"\[[^\]]*\]", " ", text) if self.language == "csharp" else text
         text = text.split("=", 1)[0].strip()
-        text = re.sub(r"^(?:public|private|protected|readonly|final|this|params|ref|out|in|"
-                      r"override)\s+", "", text)
+        text = re.sub(
+            r"^(?:public|private|protected|readonly|final|this|params|ref|out|in|"
+            r"override)\s+",
+            "",
+            text,
+        )
         if not text or text.startswith(("{", "[")):
             return "", ""
         if self.language == "js":
@@ -661,9 +812,23 @@ class _Lowerer:
         prev = code[k]
         if prev in ")>;{}":
             return prev != ">" or code[k - 1] == "="  # `=> {` is a body
-        word = re.search(r"(\w+)$", code[max(0, k - 12): k + 1])
-        return bool(word and word.group(1) in ("else", "try", "finally", "do", "get", "set",
-                                               "init", "checked", "unchecked", "unsafe"))
+        word = re.search(r"(\w+)$", code[max(0, k - 12) : k + 1])
+        return bool(
+            word
+            and word.group(1)
+            in (
+                "else",
+                "try",
+                "finally",
+                "do",
+                "get",
+                "set",
+                "init",
+                "checked",
+                "unchecked",
+                "unsafe",
+            )
+        )
 
     def _statement(self, start: int, end: int, out: list[Stmt]) -> None:
         text = self.code[start:end]
@@ -682,8 +847,7 @@ class _Lowerer:
         if jsx:
             value_start = jsx.end()
             value_end = stripped.find("}}", value_start)
-            sinks.append(Stmt(line, shown, self.expr(stripped[value_start:value_end]),
-                              sink="xss"))
+            sinks.append(Stmt(line, shown, self.expr(stripped[value_start:value_end]), sink="xss"))
 
         if stripped.startswith("return ") or stripped == "return":
             out.extend(sinks)
@@ -692,8 +856,14 @@ class _Lowerer:
         foreach = _FOREACH.match(stripped)
         if foreach:
             out.extend(sinks)
-            out.append(Stmt(line, shown, self.expr(foreach.group("value")),
-                            targets=self._targets(foreach.group("target"))))
+            out.append(
+                Stmt(
+                    line,
+                    shown,
+                    self.expr(foreach.group("value")),
+                    targets=self._targets(foreach.group("target")),
+                )
+            )
             return
         if re.match(r"^(?:if|while|switch|for|foreach|catch|using|lock)\b", stripped):
             out.extend(sinks)
@@ -728,8 +898,11 @@ class _Lowerer:
 
     def _declared(self, lhs: str) -> str | None:
         """The declared/assigned variable (or destructuring pattern) in ``lhs``."""
-        text = re.sub(r"^(?:export\s+)?(?:(?:const|let|var|final|readonly|static|using|await)\s+)+",
-                      "", lhs.strip())
+        text = re.sub(
+            r"^(?:export\s+)?(?:(?:const|let|var|final|readonly|static|using|await)\s+)+",
+            "",
+            lhs.strip(),
+        )
         if text.startswith(("{", "[")):
             return text
         if self.language == "js" and ":" in text:
@@ -788,7 +961,7 @@ class _Lowerer:
                 if text[open_index] != "(":
                     continue
                 close = _match_close(text, open_index)
-                args = _split_top(text[open_index + 1: close])
+                args = _split_top(text[open_index + 1 : close])
                 if not args:
                     continue
                 if sink.kind == "command" and self.language == "js" and "spawn" in found.group(0):
@@ -829,9 +1002,9 @@ class _Lowerer:
         whole = re.match(r"(?:await\s+)?(?:new\s+)?([\w$.]+?)\s*(?:<[^()]*>)?\s*\(", text)
         if whole and self.sanitizer.match(whole.group(1)):
             close = _match_close(text, whole.end() - 1)
-            rest = text[close + 1:].strip()
+            rest = text[close + 1 :].strip()
             if not rest or rest == "!" or re.fullmatch(r"(?:\.\w+)+", rest):
-                inner = self.expr(text[whole.end(): close], depth + 1)
+                inner = self.expr(text[whole.end() : close], depth + 1)
                 return Expr(calls=inner.calls, sanitized=True)
         if re.search(r"\.(?:length|Length|Count|size\(\))\s*$", text) or re.match(
             r"^(?:!|typeof\b)", text
@@ -846,7 +1019,7 @@ class _Lowerer:
                 continue
             ident = match.group(0)
             j = match.end()
-            preceded_by_dot = i > 0 and text[i - 1] == "." and not text[max(0, i - 3):i] == "..."
+            preceded_by_dot = i > 0 and text[i - 1] == "." and not text[max(0, i - 3) : i] == "..."
             k = j
             if k < n and text[k] == "<":  # generic call `Query<T>(`
                 close = text.find(">", k)
@@ -856,7 +1029,7 @@ class _Lowerer:
                 k += 1
             if k < n and text[k] == "(" and ident not in _CONTROL:
                 close = _match_close(text, k)
-                args = [self.expr(a, depth + 1) for a in _split_top(text[k + 1: close])]
+                args = [self.expr(a, depth + 1) for a in _split_top(text[k + 1 : close])]
                 receiver_text = self._receiver(text, i - 1) if preceded_by_dot else ""
                 dotted = f"{receiver_text}.{ident}" if receiver_text else ident
                 if self.sanitizer.match(dotted) or self.sanitizer.match(ident):
@@ -895,7 +1068,7 @@ class _Lowerer:
                 k -= 1
                 continue
             break
-        return text[k + 1: dot]
+        return text[k + 1 : dot]
 
     def module_function(self, regions: list[_Region]) -> list[Function]:
         """Code outside every function: C# top-level statements, module setup.
@@ -923,7 +1096,7 @@ class _Lowerer:
         for found in _MINIMAL_API.finditer(text):
             open_index = found.end() - 1
             close = _match_close(text, open_index)
-            args = _split_top(text[open_index + 1: close])
+            args = _split_top(text[open_index + 1 : close])
             if len(args) < 2:
                 continue
             handler = args[-1].strip()
@@ -934,9 +1107,11 @@ class _Lowerer:
             body_line = line + text.count("\n", 0, text.find(body_text, open_index))
             sinks: list[Stmt] = []
             self._call_sinks(body_text, body_line, self.text_at(body_line), sinks)
-            body = [*sinks, Stmt(body_line, self.text_at(body_line), self.expr(body_text),
-                                 is_return=True)]
-            header = f"{text[:open_index + 1]}{', '.join(args[:-1])}, ({lam.group(1)}) =>"
+            body = [
+                *sinks,
+                Stmt(body_line, self.text_at(body_line), self.expr(body_text), is_return=True),
+            ]
+            header = f"{text[: open_index + 1]}{', '.join(args[:-1])}, ({lam.group(1)}) =>"
             functions.append(self._build_function(header, body, line))
         return functions
 
@@ -964,7 +1139,7 @@ def _iter_calls(expr: Expr) -> list[Call]:
 
 
 def lower_clike(file: str, source: str) -> list[Function]:
-    suffix = file[file.rfind("."):].lower() if "." in file else ""
+    suffix = file[file.rfind(".") :].lower() if "." in file else ""
     language = LANGUAGE_BY_EXT.get(suffix)
     if language is None:
         return []

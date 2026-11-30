@@ -1,4 +1,5 @@
 """Coefficient table and calibration workload for ``archmap analyze --estimate``."""
+
 from __future__ import annotations
 
 import json
@@ -48,9 +49,7 @@ class Estimate(TypedDict):
 
 def load_coefficients() -> dict[str, Any]:
     """Read the packaged ``coefficients.json`` (fitted by ``scripts/fit_estimate.py``)."""
-    text = (resources.files("archmap.core.perf") / "coefficients.json").read_text(
-        encoding="utf-8"
-    )
+    text = (resources.files("archmap.core.perf") / "coefficients.json").read_text(encoding="utf-8")
     data: dict[str, Any] = json.loads(text)
     return data
 

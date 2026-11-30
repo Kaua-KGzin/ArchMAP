@@ -5,6 +5,7 @@ deterministically whether or not the optional tree-sitter grammars are
 installed. A second group of tests exercises the real grammars and is skipped
 when they are absent.
 """
+
 from __future__ import annotations
 
 import pytest

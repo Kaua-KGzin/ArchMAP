@@ -13,9 +13,29 @@ from archmap.utils.file_utils import to_file_id, walk_project_files
 # plain config formats, not just source code, but source code (inline
 # connection strings/env lookups) is included too.
 _CONFIG_EXTENSIONS = {
-    ".env", ".yml", ".yaml", ".json", ".toml", ".ini", ".cfg", ".conf", ".properties",
-    ".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".go", ".rs", ".java", ".cs",
-    ".php", ".rb", ".xml",
+    ".env",
+    ".yml",
+    ".yaml",
+    ".json",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".properties",
+    ".py",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx",
+    ".go",
+    ".rs",
+    ".java",
+    ".cs",
+    ".php",
+    ".rb",
+    ".xml",
 }
 
 # URI schemes recognized as connection endpoints, mapped to the netscan

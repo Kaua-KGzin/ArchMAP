@@ -3,6 +3,7 @@
 These exercise the regex fallbacks (tree-sitter not required) and the
 configuration-aware resolvers added to raise every language parser's accuracy.
 """
+
 from __future__ import annotations
 
 from archmap.core.parser import parse_project
@@ -80,8 +81,7 @@ def test_csharp_alias_captures_rhs_and_skips_comments() -> None:
 def test_java_inner_class_resolves_to_outer_file() -> None:
     files = {
         "src/main/java/app/Main.java": (
-            "// import com.example.Ghost;\n"
-            "import com.example.Outer.Inner;\n"
+            "// import com.example.Ghost;\nimport com.example.Outer.Inner;\n"
         ),
         "com/example/Outer.java": "package com.example; class Outer {}\n",
     }
@@ -145,8 +145,7 @@ def test_php_psr4_resolves_namespace_to_src() -> None:
 def test_php_psr4_longest_prefix_wins() -> None:
     files = {
         "composer.json": (
-            '{"autoload": {"psr-4": '
-            '{"App\\\\": "src/", "App\\\\Admin\\\\": "admin/"}}}'
+            '{"autoload": {"psr-4": {"App\\\\": "src/", "App\\\\Admin\\\\": "admin/"}}}'
         ),
         "index.php": "<?php\nuse App\\Admin\\Dashboard;\n",
         "admin/Dashboard.php": "<?php\nnamespace App\\Admin;\nclass Dashboard {}\n",

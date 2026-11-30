@@ -65,9 +65,7 @@ def scan_project(project_root: Path, config: Any) -> ProjectScan:
     # The analyzer itself is part of the input: a report produced by an older
     # ArchMAP must not be served after an upgrade that changes the analysis.
     header = f"archmap {__version__} schema {_REPORT_SCHEMA}\n"
-    config_blob = header + json.dumps(
-        _without_time_budget(config), sort_keys=True, default=str
-    )
+    config_blob = header + json.dumps(_without_time_budget(config), sort_keys=True, default=str)
 
     # Same ignore set the parser uses: a regenerated file in an ignored
     # directory is not an input to the report and must not force a re-run.
@@ -83,9 +81,7 @@ def scan_project(project_root: Path, config: Any) -> ProjectScan:
     # Test files feed metrics.testMapping, so they are inputs too.
     from archmap.core.analyzer.test_mapping import discover_test_files
 
-    test_files = discover_test_files(
-        project_root, analysis if isinstance(analysis, dict) else None
-    )
+    test_files = discover_test_files(project_root, analysis if isinstance(analysis, dict) else None)
     source_set = set(source_files)
     source_files += sorted(p for p in test_files.values() if p not in source_set)
     stats: dict[Path, os.stat_result] = {}

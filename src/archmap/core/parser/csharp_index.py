@@ -39,9 +39,7 @@ _GLOBAL_USING_RE = re.compile(
 _DIRECTIVE_LINE_RE = re.compile(
     r"^\s*(?:global\s+)?(?:using|namespace)\b[^;{\n]*[;{]?", re.MULTILINE
 )
-_STRING_RE = re.compile(
-    r'@"(?:[^"]|"")*"|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\''
-)
+_STRING_RE = re.compile(r'@"(?:[^"]|"")*"|"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'')
 _ENUM_BODY_RE = re.compile(r"\benum\s+[A-Za-z_]\w*[^{;]*\{[^}]*\}")
 _IDENT_RE = re.compile(r"\b[A-Za-z_]\w*\b")
 _QUALIFIED_RE = re.compile(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\b")
@@ -136,7 +134,7 @@ def _top_level_mask(code: str) -> Callable[[int], bool]:
     top = True
     for i, ch in enumerate(code):
         if ch == "{":
-            stack.append(bool(_NAMESPACE_OPEN_RE.search(code[max(0, i - 200):i])))
+            stack.append(bool(_NAMESPACE_OPEN_RE.search(code[max(0, i - 200) : i])))
         elif ch == "}" and stack:
             stack.pop()
         else:

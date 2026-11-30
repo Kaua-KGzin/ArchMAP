@@ -159,8 +159,12 @@ def test_network_endpoint_reads_the_stored_snapshot(project: Path, base_url: str
                     "ip": "10.0.0.5",
                     "hostname": None,
                     "openPorts": [
-                        {"port": 23, "protocol": "tcp", "service": "telnet",
-                         "risk": {"level": "high", "reason": "cleartext"}},
+                        {
+                            "port": 23,
+                            "protocol": "tcp",
+                            "service": "telnet",
+                            "risk": {"level": "high", "reason": "cleartext"},
+                        },
                     ],
                 }
             ],

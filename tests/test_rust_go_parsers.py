@@ -172,6 +172,7 @@ class TestGoParserResolve:
 
     def test_resolve_with_get_file_content(self) -> None:
         parser = GoParser()
+
         def get_file_content(path: str) -> str | None:
             if path == "go.mod":
                 return "module github.com/user/myapp\n\ngo 1.21\n"

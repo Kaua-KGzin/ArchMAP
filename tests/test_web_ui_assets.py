@@ -17,7 +17,7 @@ LANGS = ("en", "pt", "es", "fr", "de", "zh")
 
 def _blocks(source: str, start_marker: str) -> dict[str, set[str]]:
     """Map language -> keys for a `{ en: {...}, pt: {...} }` translation table."""
-    table = source[source.index(start_marker):]
+    table = source[source.index(start_marker) :]
     keys: dict[str, set[str]] = {}
     for lang in LANGS:
         match = re.search(rf"\n  {lang}: \{{\n(.*?)\n  \}},", table, re.DOTALL)
@@ -91,7 +91,7 @@ def test_arch_line_mark_is_shipped_and_translated() -> None:
     app = (STATIC / "app.js").read_text(encoding="utf-8")
     assert (STATIC / "arch-mark.svg").read_text(encoding="utf-8").lstrip().startswith("<svg")
     assert 'src="/arch-mark.svg"' in html and 'data-i18n="navArchLine"' in html
-    table = app[app.index("const _TRANSLATIONS = {"):]
+    table = app[app.index("const _TRANSLATIONS = {") :]
     for lang in LANGS:
         block = re.search(rf"\n  {lang}: \{{\n(.*?)\n  \}},", table, re.DOTALL)
         assert block and 'navArchLine:"' in block.group(1), f"navArchLine missing in {lang}"

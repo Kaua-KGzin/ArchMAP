@@ -161,9 +161,7 @@ def analyze_project(
     # Embed budget config in report so CLI gate can access it without re-loading config.
     budgets = config["analysis"].get("budgets", {})
     if budgets:
-        report["_configBudgets"] = {
-            k: v for k, v in budgets.items() if v is not None
-        }
+        report["_configBudgets"] = {k: v for k, v in budgets.items() if v is not None}
 
     if index is not None:
         report["metrics"]["analysisQuality"]["incremental"] = _incremental(

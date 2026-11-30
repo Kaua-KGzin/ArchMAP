@@ -26,10 +26,7 @@ def analyze_architecture(
         for edge in edges
         if edge.get("source") in file_node_ids and edge.get("target") in file_node_ids
     ]
-    groups_by_file = {
-        node["id"]: _logical_group(node["id"])
-        for node in file_nodes
-    }
+    groups_by_file = {node["id"]: _logical_group(node["id"]) for node in file_nodes}
     active_layer_order = _build_layer_order(layer_order)
     detected_layers = _detect_layers(file_nodes, active_layer_order)
     style = _detect_style(file_nodes, file_edges, groups_by_file, detected_layers)
@@ -174,9 +171,7 @@ def _compute_health(
 
 def _logical_group(file_id: str) -> str:
     parts = [
-        part.casefold()
-        for part in normalize_file_id(file_id).split("/")
-        if part and part != "."
+        part.casefold() for part in normalize_file_id(file_id).split("/") if part and part != "."
     ]
     if not parts or len(parts) == 1:
         return "."
@@ -191,11 +186,7 @@ def _count_service_like_groups(file_nodes: list[dict], groups_by_file: dict[str,
         group = groups_by_file[node["id"]]
         by_group.setdefault(group, set()).add(Path(node["id"]).stem.casefold())
 
-    return sum(
-        1
-        for basenames in by_group.values()
-        if basenames & SERVICE_ENTRYPOINT_NAMES
-    )
+    return sum(1 for basenames in by_group.values() if basenames & SERVICE_ENTRYPOINT_NAMES)
 
 
 def _cross_group_ratio(file_edges: list[dict], groups_by_file: dict[str, str]) -> float:

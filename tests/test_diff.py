@@ -214,17 +214,26 @@ def _report(findings=None, nodes=None, tested_ratio=None, grade="B", score=80) -
 
 
 def _finding(category: str, key: str, severity: str = "medium", **extra) -> dict:
-    return {"id": "X-001", "category": category, "severity": severity, "message": category,
-            "evidence": [], "key": key, **extra}
+    return {
+        "id": "X-001",
+        "category": category,
+        "severity": severity,
+        "message": category,
+        "evidence": [],
+        "key": key,
+        **extra,
+    }
 
 
 def test_diff_new_and_resolved_findings() -> None:
     shared = _finding("layer_violation", "layer_violation|x|y", source="x", target="y")
     base = _report(findings=[_finding("god_module", "god_module|a.py", file="a.py"), shared])
-    head = _report(findings=[
-        shared,
-        _finding("structural_bottleneck", "structural_bottleneck|b.py", "high", file="b.py"),
-    ])
+    head = _report(
+        findings=[
+            shared,
+            _finding("structural_bottleneck", "structural_bottleneck|b.py", "high", file="b.py"),
+        ]
+    )
     diff = diff_reports(base, head)
     assert diff["findingsComparable"] is True
     assert [f["key"] for f in diff["findings"]["new"]] == ["structural_bottleneck|b.py"]
@@ -234,24 +243,34 @@ def test_diff_new_and_resolved_findings() -> None:
 
 
 def test_diff_orders_new_findings_by_severity() -> None:
-    head = _report(findings=[
-        _finding("god_module", "god_module|z.py", "low", file="z.py"),
-        _finding("god_module", "god_module|a.py", "critical", file="a.py"),
-        _finding("god_module", "god_module|m.py", "high", file="m.py"),
-    ])
+    head = _report(
+        findings=[
+            _finding("god_module", "god_module|z.py", "low", file="z.py"),
+            _finding("god_module", "god_module|a.py", "critical", file="a.py"),
+            _finding("god_module", "god_module|m.py", "high", file="m.py"),
+        ]
+    )
     diff = diff_reports(_report(findings=[]), head)
     assert [f["severity"] for f in diff["findings"]["new"]] == ["critical", "high", "low"]
 
 
 def test_diff_lost_coverage() -> None:
-    base = _report(findings=[], tested_ratio=0.5, nodes=[
-        {"id": "a.py", "type": "file", "testedBy": ["tests/test_a.py"]},
-        {"id": "b.py", "type": "file", "testedBy": []},
-    ])
-    head = _report(findings=[], tested_ratio=0.0, nodes=[
-        {"id": "a.py", "type": "file", "testedBy": []},
-        {"id": "b.py", "type": "file", "testedBy": []},
-    ])
+    base = _report(
+        findings=[],
+        tested_ratio=0.5,
+        nodes=[
+            {"id": "a.py", "type": "file", "testedBy": ["tests/test_a.py"]},
+            {"id": "b.py", "type": "file", "testedBy": []},
+        ],
+    )
+    head = _report(
+        findings=[],
+        tested_ratio=0.0,
+        nodes=[
+            {"id": "a.py", "type": "file", "testedBy": []},
+            {"id": "b.py", "type": "file", "testedBy": []},
+        ],
+    )
     diff = diff_reports(base, head)
     assert diff["tests"]["lostCoverage"] == [{"file": "a.py", "testedBy": ["tests/test_a.py"]}]
     assert diff["tests"]["baseTestedRatio"] == 0.5

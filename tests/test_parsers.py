@@ -19,7 +19,13 @@ export * from "./api";
     parser = JSParser()
     imports = parser.parse(source)
     assert set(imports) == {
-        "express", "./auth", "./setup", "./config", "./dynamic", "./thing", "./api"
+        "express",
+        "./auth",
+        "./setup",
+        "./config",
+        "./dynamic",
+        "./thing",
+        "./api",
     }
 
 

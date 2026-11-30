@@ -85,6 +85,7 @@ def export_graph_as_sarif(report: dict, output_path: str | Path) -> Path:
 # Result builders
 # ---------------------------------------------------------------------------
 
+
 def _cycle_results(cycles: list, project_root: str) -> list[dict]:
     results = []
     for cycle in cycles:
@@ -176,6 +177,7 @@ def _layer_violation_results(risks: dict) -> list[dict]:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _file_location(file_id: str) -> dict:
     return {"physicalLocation": _physical_location(file_id)}
 
@@ -211,7 +213,11 @@ _LEVEL_BY_SEVERITY = {
 }
 # GitHub code scanning ranks security alerts by this 0-10 property.
 _SECURITY_SEVERITY = {
-    "critical": "9.5", "high": "8.0", "medium": "5.5", "low": "3.0", "info": "1.0",
+    "critical": "9.5",
+    "high": "8.0",
+    "medium": "5.5",
+    "low": "3.0",
+    "info": "1.0",
 }
 
 
@@ -249,16 +255,23 @@ def export_findings_as_sarif(
             rules[rule_id] = rule
         location = _physical_location(str(finding.get("file", "")))
         location["region"] = {"startLine": int(finding.get("line") or 1)}
-        results.append({
-            "ruleId": rule_id,
-            "level": _LEVEL_BY_SEVERITY.get(severity, "warning"),
-            "message": {
-                "text": "\n".join([str(finding.get("message", "")), *finding.get("evidence", [])])
-            },
-            "locations": [{"physicalLocation": location}],
-            "partialFingerprints": {"archmapFinding": f"{rule_id}:{finding.get('file', '')}"},
-            "properties": {"confidence": finding.get("confidence"), "archmapId": finding.get("id")},
-        })
+        results.append(
+            {
+                "ruleId": rule_id,
+                "level": _LEVEL_BY_SEVERITY.get(severity, "warning"),
+                "message": {
+                    "text": "\n".join(
+                        [str(finding.get("message", "")), *finding.get("evidence", [])]
+                    )
+                },
+                "locations": [{"physicalLocation": location}],
+                "partialFingerprints": {"archmapFinding": f"{rule_id}:{finding.get('file', '')}"},
+                "properties": {
+                    "confidence": finding.get("confidence"),
+                    "archmapId": finding.get("id"),
+                },
+            }
+        )
 
     sarif = {
         "$schema": _SARIF_SCHEMA,
