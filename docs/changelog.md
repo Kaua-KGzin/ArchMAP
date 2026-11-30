@@ -25,6 +25,12 @@ All notable changes to this project are documented in this file.
   relevant than the best file (below 15 % of its score; measured on two real
   projects, every such pick was a neighbor with no match of its own, mostly an
   `__init__.py`). Files that match the task themselves are always eligible.
+- `archmap context`: a matching file too big for the remaining budget now
+  comes as an excerpt (line ranges around its matches, counted at their own
+  size) instead of being skipped or, when it was the best file, being the whole
+  answer. On ArchMAP itself, "impact analysis is slow on big graphs" used to
+  return one 10,553-token file; it now returns 8 files in budget, with
+  `impact_analyzer.py` second. New fields: `excerpt`, `fileTokens`.
 
 ## [1.8.0] - 2026-11-30
 

@@ -194,3 +194,33 @@ def test_budget_is_not_padded_with_barely_relevant_files(tmp_path: Path) -> None
     )
     # A weak match of its own still counts: it mentions the task.
     assert _position(result, "other/notes.py") is not None
+
+
+def test_file_over_the_budget_comes_as_an_excerpt_and_others_still_fit(tmp_path: Path) -> None:
+    """A best file bigger than the whole budget used to be the only answer.
+
+    Field test: an 8,000-token budget returned a single 10,500-token file and
+    not the second most relevant one. Now the big file contributes the line
+    ranges around its matches, counted at their own size, and the rest still fits.
+    """
+    big = "".join(f"# filler line {i} with nothing relevant\n" for i in range(3000))
+    big += "def impact_graph(graph):\n    return graph  # impact analysis entry\n"
+    big += "".join(f"# more filler {i}\n" for i in range(500))
+    files = {
+        "pkg/__init__.py": "",
+        "pkg/server.py": big,
+        "pkg/impact_analyzer.py": "def impact_analysis(graph):\n    return slow(graph)\n",
+    }
+    for i in range(20):
+        files[f"misc/module_{i}.py"] = _body(100)
+    result = rank_relevant_files(
+        _write(tmp_path, files), "impact analysis is slow", budget_tokens=2000
+    )
+    by_file = {item["file"]: item for item in result["files"]}
+    assert "pkg/impact_analyzer.py" in by_file
+    server = by_file["pkg/server.py"]
+    assert server["excerpt"], "the oversized file is given as line ranges"
+    assert server["estimatedTokens"] < server["fileTokens"]
+    first = server["excerpt"][0]
+    assert first["start"] <= 3001 <= first["end"]  # the matching line is inside
+    assert result["usedTokens"] <= 2000

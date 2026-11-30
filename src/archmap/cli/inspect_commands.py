@@ -319,6 +319,9 @@ def run_context(args: argparse.Namespace) -> int:
     for index, item in enumerate(result["files"], start=1):
         print(f"  {index:>2}. {item['file']}  [{item['role']}, ~{item['estimatedTokens']} tokens, "
               f"{item['dependents']} dependents]")
+        if item.get("excerpt"):
+            spans = ", ".join(f"{r['start']}-{r['end']}" for r in item["excerpt"])
+            print(f"        excerpt: read lines {spans} (whole file ~{item['fileTokens']} tokens)")
         for reason in item["reasons"][:2]:
             print(f"        - {reason}")
         for snippet in item["snippets"][:2]:

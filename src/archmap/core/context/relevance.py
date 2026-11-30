@@ -206,9 +206,20 @@ def rank_relevant_files(
             break
         if file_id not in lexical and scores[file_id] < floor:
             continue
-        tokens = max(1, len(texts.get(file_id, "")) // BYTES_PER_TOKEN)
-        if used + tokens > budget_tokens and picked:
-            continue
+        text = texts.get(file_id, "")
+        file_tokens = max(1, len(text) // BYTES_PER_TOKEN)
+        tokens = file_tokens
+        excerpt: list[dict[str, int]] | None = None
+        if used + tokens > budget_tokens:
+            # Too big to send whole: a matching file still contributes the lines
+            # around its matches, counted at their own size. Sending it whole used
+            # to make one oversized file the entire answer.
+            if file_id in lexical:
+                excerpt, tokens = _excerpt(text, query_terms)
+            if not excerpt or (used + tokens > budget_tokens and picked):
+                if picked:
+                    continue
+                excerpt, tokens = (excerpt, tokens) if excerpt else (None, file_tokens)
         used += tokens
         node = file_nodes[file_id]
         reasons = []
@@ -220,6 +231,8 @@ def rank_relevant_files(
             "score": round(scores[file_id], 3),
             "role": "match" if file_id in lexical else "neighbor",
             "estimatedTokens": tokens,
+            "fileTokens": file_tokens,
+            "excerpt": excerpt,
             "reasons": reasons,
             "dependents": int(node.get("incoming", 0)),
             "imports": int(node.get("outgoing", 0)),
@@ -254,3 +267,33 @@ def _snippets(text: str, query_terms: list[str], limit: int) -> list[dict[str, A
     return [{"line": number, "text": line} for _, number, line in sorted(
         scored[:limit], key=lambda item: item[1]
     )]
+
+
+EXCERPT_CONTEXT_LINES = 12
+EXCERPT_HIT_LINES = 6
+
+
+def _excerpt(text: str, query_terms: list[str]) -> tuple[list[dict[str, int]], int]:
+    """Line ranges (1-based, inclusive) around the best matching lines, and their tokens.
+
+    The ``EXCERPT_HIT_LINES`` lines with the most task terms, each with
+    ``EXCERPT_CONTEXT_LINES`` lines either side; overlapping ranges are merged.
+    """
+    lines = text.splitlines(keepends=True)
+    wanted = set(query_terms)
+    hits = sorted(
+        ((len(wanted.intersection(tokenize(line))), number) for number, line in
+         enumerate(lines, start=1)),
+        key=lambda item: (-item[0], item[1]),
+    )
+    chosen = sorted(number for count, number in hits[:EXCERPT_HIT_LINES] if count)
+    ranges: list[list[int]] = []
+    for number in chosen:
+        start = max(1, number - EXCERPT_CONTEXT_LINES)
+        end = min(len(lines), number + EXCERPT_CONTEXT_LINES)
+        if ranges and start <= ranges[-1][1] + 1:
+            ranges[-1][1] = max(ranges[-1][1], end)
+        else:
+            ranges.append([start, end])
+    size = sum(len(line) for start, end in ranges for line in lines[start - 1:end])
+    return [{"start": s, "end": e} for s, e in ranges], max(1, size // BYTES_PER_TOKEN)
