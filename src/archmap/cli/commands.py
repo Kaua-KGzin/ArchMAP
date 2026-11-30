@@ -822,11 +822,11 @@ def _build_file_risk_payload(
     if not node or node.get("type") != "file":
         return None
 
-    risk_index = {
-        item["file"]: item
-        for item in report.get("risks", {}).get("top_risk_files", [])
-    }
-    risk_item = risk_index.get(normalized_target, {})
+    from archmap.core.analyzer.risk_analyzer import file_risk_scores
+
+    # Not `top_risk_files`: it keeps 15 entries, and any other file came out as
+    # "Risk score: 0, Signals: none" even when it sat in a cycle.
+    risk_item = file_risk_scores(report).get(normalized_target, {})
     impact = node.get("impact", {})
     if impact.get("impactedFilesTruncated"):
         # `archmap risk --json` prints the payload verbatim: keep the full list.
