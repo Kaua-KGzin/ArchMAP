@@ -434,7 +434,7 @@ def run_diff(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 1
-        repo_root = Path(args.repo).resolve()
+        repo_root = Path(_repo_path(args)).resolve()
         explicit = getattr(args, "time_budget", None)
         source: BudgetSource
         if explicit is not None:
@@ -481,7 +481,7 @@ def run_diff(args: argparse.Namespace) -> int:
 
 
 def run_history(args: argparse.Namespace) -> int:
-    repo_root = Path(args.repo).resolve()
+    repo_root = Path(_repo_path(args)).resolve()
     history = analyze_git_history(repo_root, ref=args.ref, limit=args.limit)
     print_history_output(history, as_json=args.json)
     return 0
@@ -659,6 +659,19 @@ def run_watch(args: argparse.Namespace) -> int:
 def run_mcp(args: argparse.Namespace) -> int:
     from archmap.cli.mcp_server import run_mcp_server
     return run_mcp_server(getattr(args, "path", "."))
+
+
+def _repo_path(args: argparse.Namespace) -> str:
+    """The repository of ``diff``/``history``: positional path or ``--repo``, default ".".
+
+    Every other command takes the project path positionally; these two only had
+    ``--repo``, so ``archmap history .`` failed with "unrecognized arguments".
+    """
+    positional = getattr(args, "path", None)
+    flag = getattr(args, "repo", None) or "."
+    if positional and flag != "." and Path(positional).resolve() != Path(flag).resolve():
+        raise SystemExit(f"[error] two repository paths given: {positional!r} and --repo {flag!r}")
+    return positional or flag
 
 
 def _fit_path(path: str, width: int) -> str:

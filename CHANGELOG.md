@@ -76,6 +76,10 @@ All notable changes to this project are documented in this file.
   `Archlab.Backend/Services/SaleService.c` and `.../Migrations/PdvDbContex`:
   the file name, the part that tells files apart, was what went. Long paths
   are now cut on the left (`…ab.Backend/Services/SaleService.cs`).
+### Changed
+- `archmap diff` and `archmap history` take the repository path positionally,
+  like every other command (`archmap history .`, `archmap diff main HEAD .`);
+  `--repo` still works, and giving two different paths is an error.
 
 ## [1.8.0] - 2026-11-30
 
