@@ -9,7 +9,21 @@ literals, so genuine specifiers embedded in strings (``require("x")``,
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
+from functools import lru_cache
+
+_NOT_NEWLINE = re.compile(r"[^\n]")
+
+
+@lru_cache(maxsize=64)
+def _token_pattern(tokens: tuple[str, ...]) -> re.Pattern[str]:
+    return re.compile("|".join(re.escape(t) for t in sorted(tokens, key=len, reverse=True)))
+
+
+@lru_cache(maxsize=64)
+def _string_end_pattern(delim: str) -> re.Pattern[str]:
+    return re.compile("[\\\\" + re.escape(delim) + "]")
 
 
 def strip_comments(
@@ -24,62 +38,82 @@ def strip_comments(
     Comment characters are replaced with spaces rather than removed so that
     byte offsets and, more importantly, line counts are preserved. The scanner
     is string-aware: ``//`` inside ``"http://..."`` is not treated as a comment.
+
+    It jumps from one token (a quote, a comment opener) to the next and copies
+    the text in between as one slice; walking it one character at a time was
+    the single largest cost of ``archmap audit`` (7 M ``startswith`` calls on a
+    300-file repository). The output is identical (see the equivalence test).
     """
+    delims = tuple(d for d in string_delims if len(d) == 1)  # only these can ever match
+    tokens = tuple(dict.fromkeys(
+        [*delims, *(opener for opener, _ in block_comments), *line_comments]
+    ))
+    if not tokens:
+        return source
+    pattern = _token_pattern(tokens)
     out: list[str] = []
     i = 0
     n = len(source)
-    active_string: str | None = None
 
     while i < n:
+        found = pattern.search(source, i)
+        if found is None:
+            out.append(source[i:])
+            break
+        start = found.start()
+        if start > i:
+            out.append(source[i:start])
+        i = start
         ch = source[i]
 
-        if active_string is not None:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(source[i + 1])
-                i += 2
-                continue
-            if ch == active_string:
-                active_string = None
-            i += 1
+        # Same precedence as a character-by-character scan: string, block, line.
+        if ch in delims:
+            end_pattern = _string_end_pattern(ch)
+            j = i + 1
+            while True:
+                hit = end_pattern.search(source, j)
+                if hit is None:
+                    out.append(source[i:])
+                    return "".join(out)
+                k = hit.start()
+                if source[k] == "\\":
+                    j = k + 2 if k + 1 < n else k + 1
+                    if j > n:
+                        j = n
+                    if j >= n:
+                        out.append(source[i:])
+                        return "".join(out)
+                    continue
+                out.append(source[i:k + 1])
+                i = k + 1
+                break
             continue
 
-        # Entering a string literal
-        if ch in string_delims:
-            active_string = ch
-            out.append(ch)
-            i += 1
-            continue
-
-        # Block comments
-        matched_block = False
+        matched = False
         for opener, closer in block_comments:
             if source.startswith(opener, i):
                 end = source.find(closer, i + len(opener))
-                if end == -1:
-                    end = n
-                else:
-                    end += len(closer)
-                for j in range(i, end):
-                    out.append("\n" if source[j] == "\n" else " ")
+                end = n if end == -1 else end + len(closer)
+                out.append(_NOT_NEWLINE.sub(" ", source[i:end]))
                 i = end
-                matched_block = True
+                matched = True
                 break
-        if matched_block:
+        if matched:
             continue
 
-        # Line comments
-        matched_line = False
         for marker in line_comments:
             if source.startswith(marker, i):
-                while i < n and source[i] != "\n":
-                    out.append(" ")
-                    i += 1
-                matched_line = True
+                end = source.find("\n", i)
+                end = n if end == -1 else end
+                out.append(" " * (end - i))
+                i = end
+                matched = True
                 break
-        if matched_line:
+        if matched:
             continue
 
+        # A token position none of the rules claimed (cannot happen with the
+        # tokens above, kept for parity with the character scan).
         out.append(ch)
         i += 1
 

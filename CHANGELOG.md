@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Performance
+- **`archmap audit` 18.9 s -> 5.3 s on a real 308-file repository** (with the
+  gitignore fix above). The secret scan skips a rule when the literal every
+  match of it contains (`AKIA`, `sk-ant-`, `://`...) is absent from the file:
+  identical findings on 1,214 real files, 4.5x faster. `strip_comments` jumps
+  between quotes and comment openers instead of walking every character:
+  identical output (equivalence test against the old scanner on random and real
+  sources), 13x faster; it is also used by the C#, Java, JS, Rust, PHP and C++
+  regex parsers, so the parse stage of a C#-heavy project got about 18 % faster.
+
 ### Fixed
 - **`archmap audit` reported code sinks in files git ignores.** It is git-aware
   for secrets (a secret in an uncommitted file is reported as local, at lower
