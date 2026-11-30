@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **`archmap explain` contradicted itself.** It printed "Detected style:
+  modular_monolith" and, a few lines below, "Style: General Project ... no
+  common patterns" for a real .NET solution with `Services/`, `Domain/`,
+  `Endpoints/` and `Data/` folders. The summary read only each file's
+  top-level folder, so it never saw those. It now reads every folder of the
+  path, knows `endpoints` (API) and `data` (persistence), prints the analyzer's
+  style as "Style" and its own folder heuristic as "Folder layout".
+
 ## [1.8.0] - 2026-11-30
 
 ### Added

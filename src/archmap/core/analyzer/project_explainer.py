@@ -8,22 +8,29 @@ def explain_project(nodes: list[dict], edges: list[dict]) -> dict:
     for node in nodes:
         if node.get("type") == "file":
             file_count += 1
-            folder = node.get("folder", "")
-            if folder:
-                parts = folder.split("/")
-                for part in parts:
-                    clean_part = part.lower().strip()
+            # Every folder of the path: a node's "folder" is only its first
+            # segment, so `Shop.Api/Services/X.cs` showed no "services" at all.
+            file_id = str(node.get("id", ""))
+            folders = (
+                file_id.split("/")[:-1] if "/" in file_id
+                else str(node.get("folder", "")).split("/")
+            )
+            for part in folders:
+                clean_part = part.lower().strip()
+                if clean_part:
                     folder_counts[clean_part] = folder_counts.get(clean_part, 0) + 1
 
     # Pattern Detection
-    has_api = any(k in folder_counts for k in ["api", "controllers", "routes", "handlers"])
+    has_api = any(
+        k in folder_counts for k in ["api", "controllers", "routes", "handlers", "endpoints"]
+    )
     has_logic = any(
         k in folder_counts
         for k in ["services", "logic", "use_cases", "app", "application"]
     )
     has_db = any(
         k in folder_counts
-        for k in ["db", "database", "models", "repository", "infra", "infrastructure"]
+        for k in ["db", "database", "data", "models", "repository", "infra", "infrastructure"]
     )
     has_ui = any(
         k in folder_counts
