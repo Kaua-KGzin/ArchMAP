@@ -75,8 +75,11 @@ def analyze_human(report: dict, lang: str = "en") -> dict:
     health = architecture.get("health") or metrics.get("health") or {}
     score = health.get("score", 100)
 
+    # Same cut-offs as the health grade (architecture_analyzer._grade_for_score):
+    # OK for A/B, warning for C/D, critical for F. From 70 it said "well
+    # structured" to grade C projects.
     status = "ok"
-    if score < 70:
+    if score < 75:
         status = "warning"
     if score < 45:
         status = "critical"

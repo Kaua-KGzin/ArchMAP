@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **`explain` called a grade C project "well structured".** The insight said
+  "Status: OK - Your architecture looks well structured" from a score of 70,
+  while the health grade only calls 75 and up healthy (B); a 4,410-file
+  project at 70/100 (C, 519 god modules) got both. The status now follows the
+  grade: OK for A/B, warning for C/D, critical for F.
 - **`archmap context` (and the MCP `get_relevant_context` tool) ranked the
   file named after the task too low.** On a real 242-file C#/TypeScript
   project, "change how receipts are printed on the TCP printer" put

@@ -206,3 +206,27 @@ def test_explain_project_technical_with_known_folders() -> None:
 
     result = explain_project(nodes, edges)
     assert "controllers" in result["technical"] or "cli" in result["technical"]
+
+
+def test_analyze_human_status_follows_the_health_grade() -> None:
+    """A grade C project is not "well structured".
+
+    Field test: a 4,410-file project scored 70/100 (grade C, 519 god modules)
+    and ``explain`` printed "Status: OK - Your architecture looks well
+    structured and easy to maintain": the insight said OK from 70 while the
+    grade only says healthy (B) from 75.
+    """
+
+    def status(score: int) -> str:
+        report = {"architecture": {"health": {"score": score}}, "risks": {}}
+        return str(analyze_human(report)["status"])
+
+    assert [status(s) for s in (90, 75, 74, 70, 60, 45, 44)] == [
+        "ok",
+        "ok",
+        "warning",
+        "warning",
+        "warning",
+        "warning",
+        "critical",
+    ]
