@@ -152,6 +152,71 @@ def _query_terms(task: str) -> list[str]:
     return list(dict.fromkeys(terms))
 
 
+def _probes(query_terms: list[str]) -> tuple[str, ...]:
+    """Lowercase substrings at least one of which a matching text must contain.
+
+    A token is a lowercased identifier part, the whole identifier without
+    ``_`` (``sale_return`` -> ``salereturn``), or a part stemmed by
+    :func:`_stem`, which only drops a suffix except ``ies`` -> ``y``. So the
+    term itself, or for a ``y`` stem the term without it, is in the text once
+    lowercased with ``_`` removed. Terms the body tokenizer drops (``return``,
+    ``new``: code keywords) can only match a path, so they are not probed.
+    """
+    probes = {
+        term[:-1] if term.endswith("y") and len(term) > 3 else term
+        for term in query_terms
+        if term not in _STOPWORDS
+    }
+    return tuple(sorted(probes))
+
+
+def _is_word_char(char: str) -> bool:
+    return char.isascii() and (char.isalnum() or char == "_")
+
+
+def _term_counts(text: str, probes: tuple[str, ...], wanted: set[str]) -> Counter[str]:
+    """How often each ``wanted`` term is a token of ``text``.
+
+    Only the identifiers that contain a probe are tokenized; any other cannot
+    yield a wanted token. Probes are found with ``str.find`` on the lowercased
+    text (16x faster than a regex over a 70 MB repository). The one case this
+    misses: a compound term written with ``_`` (``new_class``) whose parts are
+    all code keywords, so none of them is a probe of its own.
+    """
+    lowered = text.lower()
+    if len(lowered) != len(text):  # a few non-ASCII letters change length
+        return Counter(t for t in tokenize(text) if t in wanted)
+    starts = sorted(index for probe in probes for index in _find_all(lowered, probe))
+    counts: Counter[str] = Counter()
+    end_of_last = -1
+    size = len(text)
+    for start in starts:
+        if start < end_of_last:
+            continue
+        end = start
+        while start > 0 and _is_word_char(text[start - 1]):
+            start -= 1
+        while end < size and _is_word_char(text[end]):
+            end += 1
+        end_of_last = end
+        counts.update(token for token in tokenize(text[start:end]) if token in wanted)
+    return counts
+
+
+def _find_all(text: str, needle: str) -> list[int]:
+    found = []
+    index = text.find(needle)
+    while index != -1:
+        found.append(index)
+        index = text.find(needle, index + 1)
+    return found
+
+
+def _may_match(text: str, probes: tuple[str, ...]) -> bool:
+    squashed = text.lower().replace("_", "")
+    return any(probe in squashed for probe in probes)
+
+
 def _path_terms(file_id: str) -> set[str]:
     return set(tokenize(file_id.replace("/", " ").replace(".", " "), _QUERY_STOPWORDS))
 
@@ -196,17 +261,24 @@ def rank_relevant_files(
             "note": "The task text has no searchable terms; describe it with code identifiers.",
         }
 
+    # Only a file whose text contains a task term can match, so only those are
+    # tokenized; tokenizing every file was the whole cost on big repositories.
+    # Document length for BM25 is counted in bytes, which needs no tokenizing.
+    probes = _probes(query_terms)
+    wanted = set(query_terms)
     documents: dict[str, Counter[str]] = {}
+    lengths: dict[str, int] = {}
     path_terms: dict[str, set[str]] = {}
     texts: dict[str, str] = {}
     for file_id in file_nodes:
         body = _read(root, file_id)
         texts[file_id] = body
-        documents[file_id] = Counter(tokenize(body))
+        lengths[file_id] = len(body) or 1
+        documents[file_id] = _term_counts(body, probes, wanted)
         path_terms[file_id] = _path_terms(file_id)
 
     total_docs = len(documents) or 1
-    avg_len = sum(sum(d.values()) for d in documents.values()) / total_docs or 1.0
+    avg_len = sum(lengths.values()) / total_docs or 1.0
     doc_freq = {
         t: sum(1 for f, d in documents.items() if t in d or t in path_terms[f]) for t in query_terms
     }
@@ -214,7 +286,7 @@ def rank_relevant_files(
     lexical: dict[str, float] = {}
     matched: dict[str, list[str]] = {}
     for file_id, terms in documents.items():
-        length = sum(terms.values()) or 1
+        length = lengths[file_id]
         score = 0.0
         hits: list[str] = []
         in_path = path_terms[file_id]
@@ -242,6 +314,10 @@ def rank_relevant_files(
 
     scores: dict[str, float] = dict(lexical)
     via: dict[str, list[str]] = defaultdict(list)
+    # A neighbor never outranks the matches that bring it in: the summed shares
+    # are capped at the share of its best matching neighbor. Uncapped, a header
+    # imported by ~1,100 files that mention "stream" scored 6.5x the best match.
+    cap: dict[str, float] = {}
     for file_id, score in lexical.items():
         neighbors = outgoing[file_id] | incoming[file_id]
         if not neighbors:
@@ -252,8 +328,11 @@ def rank_relevant_files(
             # connectedness bonus that floats hubs above the file named after the task.
             if neighbor not in lexical:
                 scores[neighbor] = scores.get(neighbor, 0.0) + share
+                cap[neighbor] = max(cap.get(neighbor, 0.0), score * NEIGHBOR_SHARE)
             relation = "imported by" if neighbor in outgoing[file_id] else "imports"
             via[neighbor].append(f"{relation} {file_id}")
+    for neighbor, limit in cap.items():
+        scores[neighbor] = min(scores[neighbor], limit)
 
     risk = {
         item["file"]: item.get("riskScore", 0)
@@ -326,8 +405,11 @@ def _snippets(text: str, query_terms: list[str], limit: int) -> list[dict[str, A
     if not text or limit <= 0:
         return []
     wanted = set(query_terms)
+    probes = _probes(query_terms)
     scored: list[tuple[int, int, str]] = []
     for number, line in enumerate(text.splitlines(), start=1):
+        if not _may_match(line, probes):
+            continue
         hits = len(wanted.intersection(tokenize(line)))
         if hits:
             scored.append((hits, number, line.strip()[:160]))
@@ -350,10 +432,12 @@ def _excerpt(text: str, query_terms: list[str]) -> tuple[list[dict[str, int]], i
     """
     lines = text.splitlines(keepends=True)
     wanted = set(query_terms)
+    probes = _probes(query_terms)
     hits = sorted(
         (
             (len(wanted.intersection(tokenize(line))), number)
             for number, line in enumerate(lines, start=1)
+            if _may_match(line, probes)
         ),
         key=lambda item: (-item[0], item[1]),
     )

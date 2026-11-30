@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **`archmap context` on big repositories: slow, and led by hub headers.**
+  On a 4,410-file project with a vendored C library, every call took 12.9 s
+  (the analysis itself 1.3 s) and the top results were library headers with
+  scores up to 6.5x the best match: a neighbor's shares from the ~1,100 files
+  importing it were summed. A neighbor's score is now capped at its best
+  matching neighbor's share, so it never outranks the files that bring it in.
+  Only identifiers containing a task term are tokenized (found with
+  `str.find` on the lowercased text), and BM25 length normalisation counts
+  bytes: the same call now takes 2.7 s, with the project's own matching
+  modules first. Rankings on a 242-file C#/TS solution are unchanged.
 - **`archmap context` (and the MCP `get_relevant_context` tool) ranked the
   file named after the task too low.** On a real 242-file C#/TypeScript
   project, "change how receipts are printed on the TCP printer" put
