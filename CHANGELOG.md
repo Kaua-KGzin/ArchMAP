@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [1.8.0] - 2026-11-30
 
 ### Added
 - **Incremental analysis.** A repeat run reads and parses only the files that

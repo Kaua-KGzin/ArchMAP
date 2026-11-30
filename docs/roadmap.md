@@ -18,17 +18,27 @@ Released; see the [changelog](changelog.md#170---2026-11-27):
 The three items carried over from the v1.6.0 plan did not ship here either;
 they are now targeted at v1.9.0 (see below).
 
-## Next — v1.8.0 (in progress)
+## v1.8.0 (2026-11-30) — incremental analysis
 
-- **Incremental analysis** (implemented on the release branch): re-analyze only
-  what changed, so large projects stay fast on every run. Measured 20,000-file
-  repeat runs are on the [Performance](performance.md) page.
+Released; see the [changelog](changelog.md#180---2026-11-30):
+
+- **Incremental analysis**: a repeat run re-reads and re-parses only the files
+  that changed and reuses the stored graph analysis when the resolved graph is
+  the same. Measured 20,000-file repeat runs are on the
+  [Performance](performance.md) page.
+- `scripts/benchmark.py --incremental` / `--runner` and a manual benchmark
+  workflow for CI-runner rows.
+
+The other two v1.8.0 items did not ship and move to v1.9.0 (see below).
+
+## Next — v1.9.0
+
+Carried over from v1.8.0:
+
 - **Termux numbers**: measured times and memory for Termux / Android on the
   [Performance](performance.md) page.
 - **CI-measured baseline row**, which activates the absolute check of the perf
   guard.
-
-## Later — v1.9.0
 
 Carried over from the v1.6.0 plan:
 
