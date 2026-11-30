@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **`archmap risk` showed "Risk score: 0, Signals: none" for most files**, and
+  the PR report's per-file `riskScoreDelta` was wrong for the same reason. Both
+  looked a file up in `risks.top_risk_files`, which keeps only 15 entries, and
+  read "missing" as "no risk": on a real 242-file project a file in a confirmed
+  cycle scored 0 (it scores 33, `circular_dependency`), and a file entering or
+  leaving the list showed its whole score as the change. A new
+  `file_risk_scores(report)` rebuilds any file's score from the complete lists
+  the report already stores, with the analyzer's own rules (no cache change);
+  on two real projects it matches the top-15 entries exactly.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added
