@@ -22,6 +22,14 @@ All notable changes to this project are documented in this file.
   in four of six on ArchMAP's own source (the other two are second; was
   1, 6, 4, 1, 4, 4).
 ### Performance
+- **`archmap audit` skips code rules a file cannot match.** On a 4,410-file
+  C project (a vendored ffmpeg) the audit took 36 s, 10.6 s of it in six C
+  rules that found 46 matches: each pattern starts with a lookbehind, so the
+  regex engine tried every position of the 70 MB instead of jumping to
+  `strcpy` or `system`. Each rule now carries the literals one of which every
+  match must contain, derived from its parsed pattern (40 of 42 rules), and is
+  not run on a file without them. Same findings on 5,339 files from three
+  projects; the rule scan went from 12.4 s to 2.9 s and the audit to 23 s.
 - **`archmap audit` 18.9 s -> 5.3 s on a real 308-file repository** (with the
   gitignore fix above). The secret scan skips a rule when the literal every
   match of it contains (`AKIA`, `sk-ant-`, `://`...) is absent from the file:
