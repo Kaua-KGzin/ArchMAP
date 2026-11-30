@@ -204,3 +204,27 @@ def test_build_parser_netscan_no_nmap_forces_python_engine() -> None:
     args = parser.parse_args(["netscan", "10.0.0.1", "--no-nmap"])
 
     assert args.use_nmap is False
+
+
+def test_diff_and_history_take_the_project_path_like_other_commands() -> None:
+    """`archmap history .` / `archmap diff A B .` failed with "unrecognized arguments"
+    while every other command takes the path positionally (field test)."""
+    from archmap.cli.commands import _repo_path
+
+    parser = cli_args.build_parser()
+    history = parser.parse_args(["history", "some/repo"])
+    assert _repo_path(history) == "some/repo"
+    diff = parser.parse_args(["diff", "HEAD~5", "HEAD", "some/repo"])
+    assert (diff.base_ref, diff.head_ref, _repo_path(diff)) == ("HEAD~5", "HEAD", "some/repo")
+    assert _repo_path(parser.parse_args(["history"])) == "."
+    assert _repo_path(parser.parse_args(["history", "--repo", "x"])) == "x"
+
+
+def test_diff_rejects_two_different_repo_paths() -> None:
+    import pytest
+
+    from archmap.cli.commands import _repo_path
+
+    args = cli_args.build_parser().parse_args(["history", "a", "--repo", "b"])
+    with pytest.raises(SystemExit):
+        _repo_path(args)

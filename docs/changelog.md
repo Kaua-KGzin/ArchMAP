@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- `archmap diff` and `archmap history` take the repository path positionally,
+  like every other command (`archmap history .`, `archmap diff main HEAD .`);
+  `--repo` still works, and giving two different paths is an error.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added

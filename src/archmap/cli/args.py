@@ -369,7 +369,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diff_parser.add_argument("base_ref", nargs="?", default=None)
     diff_parser.add_argument("head_ref", nargs="?", default=None)
-    diff_parser.add_argument("--repo", default=".")
+    diff_parser.add_argument(
+        "path", nargs="?", default=None, help="repository path (same as --repo)"
+    )
+    diff_parser.add_argument("--repo", default=".", help="repository path (default: .)")
     diff_parser.add_argument("--json", action="store_true")
     diff_parser.add_argument(
         "--snapshot-a",
@@ -410,7 +413,10 @@ def build_parser() -> argparse.ArgumentParser:
         "history",
         help="inspect architecture evolution across git history",
     )
-    history_parser.add_argument("--repo", default=".")
+    history_parser.add_argument(
+        "path", nargs="?", default=None, help="repository path (same as --repo)"
+    )
+    history_parser.add_argument("--repo", default=".", help="repository path (default: .)")
     history_parser.add_argument("--ref", default="HEAD")
     history_parser.add_argument("--limit", type=int, default=12)
     history_parser.add_argument("--json", action="store_true")
