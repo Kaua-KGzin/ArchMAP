@@ -471,7 +471,8 @@ def _edges_by_source(report: dict) -> dict[str, set[str]]:
 
 
 def _risk_scores_by_file(report: dict) -> dict[str, int]:
-    return {
-        item["file"]: int(item.get("riskScore", 0))
-        for item in report.get("risks", {}).get("top_risk_files", [])
-    }
+    # Every file, not the top-15 list: a file entering or leaving that list
+    # showed its whole score as the change.
+    from archmap.core.analyzer.risk_analyzer import file_risk_scores
+
+    return {file_id: item["riskScore"] for file_id, item in file_risk_scores(report).items()}
