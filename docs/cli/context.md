@@ -11,11 +11,18 @@ archmap context "<task>" [path] [--budget TOKENS] [--max-files N] [--json]
 ```
 
 1. Every source file is tokenized identifier-aware (`parseHTTPResponse` →
-   `parse`, `http`, `response`, plus the whole identifier), with path
-   segments weighted 3×, and scored against the task with BM25.
+   `parse`, `http`, `response`, plus the whole identifier; `user_accounts` →
+   `user`, `account`, `useraccounts`) and scored against the task with BM25.
+   Task terms found in the file's **path** add a separate bonus, so a file
+   named after the task is not outranked by a long file that only repeats its
+   words. Adjacent task words also match as one identifier ("sale return"
+   finds `SaleReturn` / `sale_return`), and language keywords such as
+   `return` or `new` count in the task even though they are ignored in code.
 2. Part of each match's score spreads to its direct imports and dependents
-   in the dependency graph — the files an agent would otherwise discover one
-   read at a time. These come back with `role: "neighbor"`.
+   that do not match the task themselves — the files an agent would otherwise
+   discover one read at a time. These come back with `role: "neighbor"`.
+   Files that already match get no share, so a widely imported module does
+   not float up just for being imported.
 3. Files are packed in score order into `--budget` tokens (≈ bytes / 4). The
    best file is always included, even alone over budget.
 
