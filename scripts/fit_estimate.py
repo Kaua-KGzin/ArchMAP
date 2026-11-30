@@ -7,9 +7,11 @@ Usage:
 
 Grid: 1k/5k/20k/50k files x python/typescript x layered/hub/cycle. Layered and hub rows are
 fitted (least squares through the origin); cycle rows are only checked against the fit.
-Writes ``src/archmap/core/perf/coefficients.json``. Languages without a generator
-use ``default`` (= the python row). ``secondsPerKb`` is 0.0: the synthetic files all have
-about the same size, so file count and size are collinear and cannot be fitted separately.
+Writes ``src/archmap/core/perf/coefficients.json``. Only ``secondsPerFile`` of the
+generated languages is fitted here: the synthetic files all have about the same (tiny)
+size, so file count and size are collinear. ``secondsPerKb`` and the rows of languages
+without a generator (csharp, javascript, ``default``) were measured on real code (see
+``fittedFrom`` in the JSON) and are kept, rescaled to this machine's reference.
 """
 from __future__ import annotations
 
@@ -78,14 +80,35 @@ def fit(rows: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     from archmap.core.perf.estimate import CALIBRATION_REPEATS, run_calibration_workload
 
-    return {
+    reference = run_calibration_workload(CALIBRATION_REPEATS)
+    # The synthetic grid can only fit the per-file term (its files are all tiny
+    # and the same size). The per-KB terms, and the rows of languages without a
+    # generator, were measured on real code: keep them, rescaled to this
+    # machine's reference, instead of zeroing them (which made the estimate
+    # 3-9x too low on real projects).
+    previous = json.loads(COEFFICIENTS.read_text(encoding="utf-8"))
+    scale = reference / float(previous["reference"]["calibrationSeconds"])
+
+    def rescaled(row: dict[str, float]) -> dict[str, float]:
+        return {key: float(value) * scale for key, value in row.items()}
+
+    merged = {lang: rescaled(row) for lang, row in previous["languages"].items()}
+    for language, row in languages.items():
+        merged[language] = {
+            "secondsPerFile": row["secondsPerFile"],
+            "secondsPerKb": merged.get(language, {}).get("secondsPerKb", 0.0),
+        }
+    table = {
         "schema": 1,
-        "reference": {"calibrationSeconds": run_calibration_workload(CALIBRATION_REPEATS)},
-        "languages": languages,
-        "default": dict(languages["python"]),
+        "reference": {"calibrationSeconds": reference},
+        "languages": merged,
+        "default": rescaled(previous["default"]),
         "memory": {"baseMb": 0.0, "mbPerFile": slope_through_origin(mem_pts)},
         "range": {"low": 0.5, "high": 2.0},
     }
+    if "fittedFrom" in previous:
+        table["fittedFrom"] = previous["fittedFrom"]
+    return table
 
 
 def report(rows: list[dict[str, Any]], table: dict[str, Any]) -> None:

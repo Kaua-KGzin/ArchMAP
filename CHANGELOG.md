@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **`analyze --estimate` was 3-9x too low on real projects.** Its coefficients
+  came only from tiny synthetic Python/TypeScript files, with the per-KB term
+  fixed at 0 and no C# row, so a 242-file C#/TS app got "<1 s (range <1 s -
+  <1 s)" for a 1.3 s analysis. The per-KB term is now measured on real code
+  (Python, TypeScript, C#), JavaScript uses the TypeScript row, and unmeasured
+  languages use the C# row. On five real projects, three of them not used for
+  the fit, the old estimate missed all five and the new one puts all five in
+  range. `scripts/fit_estimate.py` keeps these measured terms when it refits.
+
 ## [1.8.0] - 2026-11-30
 
 ### Added
