@@ -49,6 +49,7 @@ Flat list of dependency pairs.
   "totalDependencies": 130,
   "externalDependencies": 18,
   "circularDependencyCount": 3,
+  "entityCycleCount": 1,
   "complexity": [
     {
       "file": "src/archmap/cli/main.py",
@@ -71,6 +72,7 @@ Flat list of dependency pairs.
 | `totalDependencies` | `int` | Total edge count (internal + external) |
 | `externalDependencies` | `int` | Count of external package nodes |
 | `circularDependencyCount` | `int` | Number of detected cycles |
+| `entityCycleCount` | `int` | How many of those cycles link ORM entities only through navigation properties (C#, EF Core style); each `cycleDetails` entry has `kind`: `"entity"` or `"code"` |
 | `complexity` | `ComplexityEntry[]` | Top files by normalized outgoing-import score (descending) |
 | `criticalFiles` | `CriticalFileEntry[]` | Top files by incoming dependency count (descending) |
 
