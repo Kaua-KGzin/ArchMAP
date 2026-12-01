@@ -228,3 +228,78 @@ def test_file_over_the_budget_comes_as_an_excerpt_and_others_still_fit(tmp_path:
     first = server["excerpt"][0]
     assert first["start"] <= 3001 <= first["end"]  # the matching line is inside
     assert result["usedTokens"] <= 2000
+
+
+def test_a_hub_imported_by_many_weak_matches_stays_below_them(tmp_path: Path) -> None:
+    """A neighbor never outranks the matches that bring it in.
+
+    Field test on a 4,410-file project with a vendored C library: a library
+    header came first with a score 6.5x the best match, because the neighbor
+    shares of the ~1,100 files that import it (many mention "stream") were
+    summed; the project's own matching module was not in the answer at all.
+    """
+    files = _filler(400)
+    files.update({"lib/__init__.py": "", "codec/__init__.py": "", "vision/__init__.py": ""})
+    files["lib/mem.py"] = _body(400)
+    for i in range(40):
+        files[f"codec/c{i}.py"] = "from lib import mem\n" + _body(120, stream=2)
+    files["vision/landmarks.py"] = _body(150, face=4, camera=2, landmark=3)
+    result = rank_relevant_files(
+        _write(tmp_path, files), "add face recognition to the camera stream"
+    )
+
+    assert _position(result, "vision/landmarks.py") == 1
+    hub = _position(result, "lib/mem.py")
+    best_match = max(item["score"] for item in result["files"] if item["role"] == "match")
+    assert hub is None or result["files"][hub - 1]["score"] <= best_match * 0.35
+
+
+def test_files_without_any_task_term_are_not_tokenized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only files whose text contains a task term are tokenized.
+
+    Tokenizing every file was the whole cost on big repositories: 12.9 s per
+    ``archmap context`` call on a 4,410-file project whose analysis took 1.3 s.
+    """
+    from archmap.core.context import relevance
+
+    files = _filler(30)
+    files["svc/sale_return.py"] = "def handle_sale_return(sales):\n    return sales\n"
+    files["svc/retries.py"] = "# Retries a failed call.\n"
+    report = _write(tmp_path, files)
+    seen: list[str] = []
+    real = relevance.tokenize
+
+    def counting(text: str, *args: object) -> list[str]:
+        seen.append(text)
+        return real(text, *args)
+
+    monkeypatch.setattr(relevance, "tokenize", counting)
+    result = relevance.rank_relevant_files(report, "sale return retry")
+
+    # Compounds across "_" and the "ies" stem still match.
+    assert {item["file"] for item in result["files"] if item["role"] == "match"} == {
+        "svc/sale_return.py",
+        "svc/retries.py",
+    }
+    assert not any("def helper_" in text for text in seen)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "def handle_sale_return(SaleReturns):\n    retries = SALE_RETURN\n",
+        "# İstanbul sale_return\nclass SaleReturnService: pass\n",  # lower() changes length
+        "x9sale returnsale salereturn _sale_ ",
+    ],
+)
+def test_term_counts_match_full_tokenizing(text: str) -> None:
+    from collections import Counter
+
+    from archmap.core.context import relevance
+
+    terms = relevance._query_terms("sale return retry")
+    wanted = set(terms)
+    expected = Counter(t for t in relevance.tokenize(text) if t in wanted)
+    assert relevance._term_counts(text, relevance._probes(terms), wanted) == expected
