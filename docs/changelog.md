@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **Health score: most projects past ~40 files lost 30 points by
+  construction.** God modules and dependency explosions were the files above
+  the project's own 90th percentile, so the top decile of any codebase was
+  flagged and both penalties hit their caps: a 199-file C#/TypeScript
+  solution had 23 "god modules" with 8 imports each, and `--fail-on-god-modules`
+  failed on any project of that size. The thresholds are now absolute (20
+  outgoing dependencies; 30 connections in total), and a stable file whose
+  connections are at least 90% incoming (an enums or constants file) is no
+  longer an explosion. The solution above now lists 6 god modules and 4
+  explosions (its composition root with 59 imports, two services with ~30)
+  and keeps its score; four other projects went 63 -> 78, 64 -> 87,
+  70 -> 100 and 80 -> 99. Cached reports are invalidated (report schema 7).
+- **Maven/Gradle and Jest tests counted as production code.** Only `tests/`
+  and .NET test projects were skipped, so `src/test/java/...Test.java` and
+  `__tests__/` files entered the graph: on a 66-file Spring Boot project they
+  were 3 of the 11 god modules. `test/` and `__tests__/` are now skipped too,
+  and still read for test-to-source mapping.
+- **This repository's own `.archmap.toml` had its layer order upside down**
+  (`cli = 1 ... utils = 7`, where lower means more foundational), so every
+  `cli -> core` import was one of 86 reported layer violations. Now 0.
 - **.NET test projects counted as production code.** `tests/` was skipped,
   but a test project such as `Acme.Api.Tests/` was not, so its files entered
   the graph. On a 242-file C#/TypeScript solution, 46 test files were 10 of

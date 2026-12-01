@@ -115,15 +115,15 @@ Each element is a list of file IDs forming a circular dependency group.
   "dependency_explosions": [ ... ],
   "top_risk_files": [ ... ],
   "thresholds": {
-    "god_module_min_outgoing": 8,
-    "dependency_explosion_min_connections": 12
+    "god_module_min_outgoing": 20,
+    "dependency_explosion_min_connections": 30
   }
 }
 ```
 
 ### `god_modules`
 
-Files with an outgoing dependency count ≥ max(8, p90).
+Files with 20 or more outgoing dependencies.
 
 ```json
 [{ "file": "src/archmap/cli/main.py", "outgoing": 12 }]
@@ -147,7 +147,7 @@ Detected lower-level → higher-level dependency violations.
 
 ### `dependency_explosions`
 
-Files with `incoming + outgoing` ≥ max(12, p90).
+Files with `incoming + outgoing` ≥ 30, except stable files (at most 10% of their connections outgoing, e.g. an enums or constants file many modules import).
 
 ```json
 [
@@ -185,12 +185,12 @@ Up to 15 files ranked by composite risk score.
 
 ### `thresholds`
 
-Dynamic per-project thresholds used for risk detection.
+The thresholds used for risk detection (absolute; the same for every project).
 
 ```json
 {
-  "god_module_min_outgoing": 8,
-  "dependency_explosion_min_connections": 12
+  "god_module_min_outgoing": 20,
+  "dependency_explosion_min_connections": 30
 }
 ```
 

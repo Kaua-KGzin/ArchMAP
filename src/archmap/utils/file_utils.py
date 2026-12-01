@@ -46,6 +46,9 @@ DEFAULT_IGNORE_DIRS = {
     ".mypy_cache",
     "site",
     "tests",
+    # Maven/Gradle `src/test/java` and Jest `__tests__/` (walked by test mapping).
+    "test",
+    "__tests__",
     "examples",
 }
 # .NET keeps tests in projects of their own (`Acme.Api.Tests`, `Acme.UnitTests`),

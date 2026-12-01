@@ -211,3 +211,29 @@ def test_discover_test_files_walks_dotnet_test_projects(tmp_path):
     (tmp_path / "Acme.Api.Tests" / "SaleServiceTests.cs").write_text("class T {}")
 
     assert set(discover_test_files(tmp_path)) == {"Acme.Api.Tests/SaleServiceTests.cs"}
+
+
+def test_discover_source_files_skips_maven_and_jest_test_dirs(tmp_path):
+    """``src/test/java`` (Maven/Gradle) and ``__tests__/`` (Jest) are tests too.
+
+    Field test: on a 66-file Spring Boot project, 3 of the 11 god modules were
+    ``src/test/java/.../*Test.java`` files.
+    """
+    kept = tmp_path / "src" / "main" / "java" / "Service.java"
+    kept.parent.mkdir(parents=True)
+    kept.write_text("class Service {}")
+    maven = tmp_path / "src" / "test" / "java" / "ServiceTest.java"
+    maven.parent.mkdir(parents=True)
+    maven.write_text("class ServiceTest {}")
+    jest = tmp_path / "web" / "__tests__" / "app.test.ts"
+    jest.parent.mkdir(parents=True)
+    jest.write_text("test('x', () => {})")
+
+    assert discover_source_files(tmp_path) == [kept]
+
+    from archmap.core.analyzer.test_mapping import discover_test_files
+
+    assert set(discover_test_files(tmp_path)) == {
+        "src/test/java/ServiceTest.java",
+        "web/__tests__/app.test.ts",
+    }
