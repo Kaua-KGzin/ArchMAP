@@ -18,6 +18,7 @@ def analyze_architecture(
     layer_order: dict[str, int] | None = None,
     forbidden_rules: list[str] | None = None,
     allowed_rules: list[str] | None = None,
+    entity_cycle_count: int = 0,
 ) -> dict:
     file_nodes = [node for node in nodes if node.get("type") == "file"]
     file_node_ids = {node["id"] for node in file_nodes}
@@ -37,6 +38,7 @@ def analyze_architecture(
     )
     health = _compute_health(
         cycles=cycles,
+        entity_cycle_count=entity_cycle_count,
         risks=risks,
         rule_violations=rule_violations,
         file_edges=file_edges,
@@ -128,6 +130,7 @@ def _detect_style(
 def _compute_health(
     *,
     cycles: list[list[str]],
+    entity_cycle_count: int = 0,
     risks: dict,
     rule_violations: list[dict],
     file_edges: list[dict],
@@ -138,8 +141,15 @@ def _compute_health(
     dependency_explosions = risks.get("dependency_explosions", [])
     cross_group_ratio = _cross_group_ratio(file_edges, groups_by_file)
 
+    # Entity cycles (ORM navigation properties, see entity_cycles) are the
+    # intended shape of a data model: they cost a quarter of a code cycle and
+    # share the code cycles' 30-point cap.
+    code_cycles = len(cycles) - entity_cycle_count
+    cycle_points = min(30, code_cycles * 12)
+    entity_points = min(30 - cycle_points, entity_cycle_count * 3)
     penalties = [
-        (min(30, len(cycles) * 12), f"{len(cycles)} circular dependency group(s)"),
+        (cycle_points, f"{code_cycles} circular dependency group(s)"),
+        (entity_points, f"{entity_cycle_count} entity navigation cycle(s)"),
         (min(18, len(layer_violations) * 6), f"{len(layer_violations)} layer violation(s)"),
         (min(20, len(rule_violations) * 8), f"{len(rule_violations)} custom rule violation(s)"),
         (min(15, len(god_modules) * 5), f"{len(god_modules)} god module(s)"),

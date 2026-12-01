@@ -82,6 +82,9 @@ directories are skipped without being entered:
 - the built-in set: `.git`, `node_modules`, `dist`, `build`, `target`,
   `coverage`, `.venv`, `venv`, `__pycache__`, the tool caches, `site`,
   `tests`, `examples`;
+- .NET test projects, by the end of the folder name: `*.Tests`, `*.Test`,
+  `*.UnitTests`, `*.IntegrationTests`, `*.Specs` (case-insensitive). Like
+  `tests/`, they are still read to map tests to the files they cover;
 - every name in `[analysis] ignore_dirs` in `.archmap.toml`. For a path entry
   such as `src/gen`, the last segment is what matches;
 - whatever git ignores (`.gitignore` at any level, `.git/info/exclude`, the
