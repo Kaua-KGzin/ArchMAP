@@ -133,8 +133,8 @@ def test_reduced_run_not_saved_index_kept(project: Path) -> None:
     assert index._files  # the per-file facts survived the reduced run
 
 
-def test_report_schema_is_7() -> None:
-    assert _REPORT_SCHEMA == 7
+def test_report_schema_is_8() -> None:
+    assert _REPORT_SCHEMA == 8
 
 
 def test_moved_project_restamps_root(

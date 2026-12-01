@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import json
 import os
-import posixpath
-import re
-import weakref
 from collections.abc import Callable
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, NotRequired, TypedDict, TypeVar, cast
 
 __all__ = ["CACHEABLE_PARSERS", "IncrementalStats", "ParsedFile", "ParsedProject", "parse_project"]
@@ -21,12 +17,12 @@ from archmap.core.parser.go_parser import GoParser
 from archmap.core.parser.java_parser import JavaParser
 from archmap.core.parser.js_parser import JSParser
 from archmap.core.parser.php_parser import PHPParser
-from archmap.core.parser.python_parser import PythonImportEntry, PythonParser
+from archmap.core.parser.python_parser import PythonParser
 from archmap.core.parser.registry import Dependency, registry
-from archmap.core.parser.rust_parser import RustImportEntry, RustParser
+from archmap.core.parser.resolvers import _dedupe_dependencies, _format_import_entry
+from archmap.core.parser.rust_parser import RustParser
 from archmap.core.parser.ts_parser import TSParser
 from archmap.utils.file_utils import (
-    JS_TS_EXTENSIONS,
     discover_source_files,
     normalize_file_id,
     to_file_id,
@@ -43,8 +39,6 @@ registry.register(JavaParser())
 registry.register(CParser())
 registry.register(CppParser())
 registry.register(CSharpParser())
-
-JS_TS_RESOLUTION_EXTENSIONS = sorted(JS_TS_EXTENSIONS | {".json"})
 
 # Below this many files, source files are read on the calling thread.
 _THREADED_READ_MIN_FILES = 64
@@ -261,6 +255,7 @@ def parse_project(
         on_discovered(len(file_ids))
 
     resolver_inputs: dict[str, list[int] | None] = {}
+    root_kwargs = _root_package_kwargs(project_root)
 
     def get_file_content(path: str) -> str | None:
         if virtual_files is not None:
@@ -305,13 +300,19 @@ def parse_project(
                 # Each entry is resolved once; the per-entry results both
                 # build the dependency list and flag unresolved imports.
                 per_entry = [
-                    parser.resolve([entry], file_id, file_ids, get_file_content=get_file_content)
+                    parser.resolve(
+                        [entry], file_id, file_ids, get_file_content=get_file_content, **root_kwargs
+                    )
                     for entry in import_entries
                 ]
                 dependencies = merge(per_entry)
             else:
                 dependencies = parser.resolve(
-                    import_entries, file_id, file_ids, get_file_content=get_file_content
+                    import_entries,
+                    file_id,
+                    file_ids,
+                    get_file_content=get_file_content,
+                    **root_kwargs,
                 )
         except Exception as exc:
             logger.error("Failed to parse %s: %s", file_id, exc)
@@ -332,7 +333,11 @@ def parse_project(
                 try:
                     per_entry.append(
                         parser.resolve(
-                            [entry], file_id, file_ids, get_file_content=get_file_content
+                            [entry],
+                            file_id,
+                            file_ids,
+                            get_file_content=get_file_content,
+                            **root_kwargs,
                         )
                     )
                 except Exception:
@@ -481,6 +486,7 @@ def _parse_test_files(
                 known_ids,
                 get_file_content=get_file_content,
                 python_search_roots=python_roots,
+                **_root_package_kwargs(project_root),
             )
         except Exception:  # noqa: BLE001 - a broken test file must not stop analysis
             continue
@@ -489,6 +495,13 @@ def _parse_test_files(
         )
         tests.append({"id": test_id, "dependencies": file_deps})
     return tests
+
+
+def _root_package_kwargs(project_root: Path) -> dict[str, str]:
+    """``python_root_package`` when the analyzed directory is a package itself."""
+    if project_root.is_dir() and (project_root / "__init__.py").is_file():
+        return {"python_root_package": project_root.name}
+    return {}
 
 
 def _python_project_roots(file_ids: set[str]) -> list[str]:
@@ -654,644 +667,3 @@ def _resolve_dependencies(
     if parser:
         return parser.resolve(imports, file_id, file_ids)
     return []
-
-
-class TsconfigAliases(TypedDict):
-    """Resolved tsconfig/jsconfig module-resolution settings."""
-
-    base_url: str
-    paths: dict[str, list[str]]
-    # Build output dir -> source dir, so `require("../dist/app.module")` from a
-    # serverless entrypoint maps back to `src/app.module.ts`.
-    out_dir: NotRequired[str]
-    root_dir: NotRequired[str]
-    # Directory `paths` targets are joined to (root-relative).
-    paths_base: NotRequired[str]
-
-
-def _strip_jsonc(text: str) -> str:
-    """Remove // and /* */ comments and trailing commas from a JSONC document.
-
-    tsconfig.json is JSON-with-comments; ``json.loads`` rejects both comments
-    and trailing commas, so we sanitise them while preserving string contents.
-    """
-    out: list[str] = []
-    i = 0
-    n = len(text)
-    in_string = False
-    while i < n:
-        ch = text[i]
-        if in_string:
-            out.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out.append(text[i + 1])
-                i += 2
-                continue
-            if ch == '"':
-                in_string = False
-            i += 1
-            continue
-        if ch == '"':
-            in_string = True
-            out.append(ch)
-            i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "/":
-            while i < n and text[i] != "\n":
-                i += 1
-            continue
-        if ch == "/" and i + 1 < n and text[i + 1] == "*":
-            i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
-                i += 1
-            i += 2
-            continue
-        out.append(ch)
-        i += 1
-    sanitised = "".join(out)
-    # Drop trailing commas before } or ]
-    return re.sub(r",(\s*[}\]])", r"\1", sanitised)
-
-
-_TSCONFIG_NAMES = ("tsconfig.json", "jsconfig.json")
-_MAX_EXTENDS_DEPTH = 16
-
-
-class _TsconfigIndex:
-    """Per-project tsconfig/jsconfig lookup, memoised by directory and file.
-
-    Mirrors how TypeScript picks a config for a source file: the nearest
-    ``tsconfig.json``/``jsconfig.json`` walking up from the file's directory,
-    with relative ``extends`` chains merged (child options override parent
-    ones). Every path option is rebased to the project root against the
-    config that declares it, as ``tsc`` does. Package ``extends``
-    (``@tsconfig/node20``) are skipped: they live in ``node_modules`` and
-    never carry project aliases.
-    """
-
-    def __init__(self, get_file_content: Callable[[str], str | None]) -> None:
-        self._read = get_file_content
-        self._by_dir: dict[str, TsconfigAliases | None] = {}
-        self._by_config: dict[str, TsconfigAliases | None] = {}
-        self._raw: dict[str, dict[str, Any] | None] = {}
-
-    def for_file(self, file_id: str) -> TsconfigAliases | None:
-        directory = normalize_file_id(posixpath.dirname(file_id))
-        directory = "" if directory == "." else directory
-        return self._for_dir(directory)
-
-    def _for_dir(self, directory: str) -> TsconfigAliases | None:
-        if directory in self._by_dir:
-            return self._by_dir[directory]
-        result: TsconfigAliases | None = None
-        found = False
-        for name in _TSCONFIG_NAMES:
-            config_id = posixpath.join(directory, name) if directory else name
-            if self._load_raw(config_id) is not None:
-                result = self._aliases(config_id)
-                found = True
-                break
-        if not found and directory:
-            parent = posixpath.dirname(directory)
-            result = self._for_dir("" if parent == "." else parent)
-        self._by_dir[directory] = result
-        return result
-
-    def _load_raw(self, config_id: str) -> dict[str, Any] | None:
-        if config_id not in self._raw:
-            self._raw[config_id] = self._parse(self._read(config_id))
-        return self._raw[config_id]
-
-    @staticmethod
-    def _parse(raw: str | None) -> dict[str, Any] | None:
-        if not raw:
-            return None
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            try:
-                data = json.loads(_strip_jsonc(raw))
-            except json.JSONDecodeError:
-                return None
-        return data if isinstance(data, dict) else None
-
-    def _aliases(self, config_id: str) -> TsconfigAliases | None:
-        if config_id not in self._by_config:
-            self._by_config[config_id] = _aliases_from_options(self._merged(config_id))
-        return self._by_config[config_id]
-
-    def _merged(self, config_id: str) -> dict[str, Any]:
-        """Effective options, each path option already rebased to the root."""
-        chain: list[tuple[str, dict[str, Any]]] = []
-        seen: set[str] = set()
-        current: str | None = config_id
-        while current and current not in seen and len(chain) < _MAX_EXTENDS_DEPTH:
-            seen.add(current)
-            data = self._load_raw(current)
-            if data is None:
-                break
-            chain.append((current, data))
-            current = _relative_extends(current, data.get("extends"))
-
-        merged: dict[str, Any] = {}
-        for cfg_id, data in reversed(chain):  # base first, child overrides
-            cfg_dir = posixpath.dirname(cfg_id)
-            options = data.get("compilerOptions")
-            if isinstance(options, dict):
-                for key in ("baseUrl", "outDir", "rootDir"):
-                    value = options.get(key)
-                    if isinstance(value, str):
-                        merged[key] = _rebase(cfg_dir, value)
-                paths = options.get("paths")
-                if isinstance(paths, dict):
-                    merged["paths"] = paths
-                    merged["pathsDir"] = cfg_dir
-            include = data.get("include")
-            if isinstance(include, list):
-                merged["include"] = [
-                    _rebase(cfg_dir, item) for item in include if isinstance(item, str)
-                ]
-        return merged
-
-
-def _relative_extends(config_id: str, extends: Any) -> str | None:
-    """The project file a config ``extends``, or None for package/absent ones.
-
-    TypeScript 5 allows a list; only the first relative entry is followed,
-    which covers the common single-base layout.
-    """
-    candidates = extends if isinstance(extends, list) else [extends]
-    for item in candidates:
-        if isinstance(item, str) and item.startswith((".", "/")):
-            target = _rebase(posixpath.dirname(config_id), item)
-            return target if target.endswith(".json") else target + ".json"
-    return None
-
-
-def _rebase(config_dir: str, value: str) -> str:
-    joined = posixpath.normpath(posixpath.join(config_dir, value.replace("\\", "/")))
-    return "" if joined == "." else joined.lstrip("/")
-
-
-def _aliases_from_options(merged: dict[str, Any]) -> TsconfigAliases | None:
-    # A baseUrl that is the project root itself rebases to "", which would
-    # read as "unset"; keep it truthy so bare specifiers still try the root.
-    base_url = (merged["baseUrl"] or ".") if "baseUrl" in merged else ""
-    raw_paths = merged.get("paths") or {}
-    paths: dict[str, list[str]] = {}
-    for alias, targets in raw_paths.items():
-        if not isinstance(alias, str) or not isinstance(targets, list):
-            continue
-        string_targets = [t for t in targets if isinstance(t, str)]
-        if string_targets:
-            paths[alias] = string_targets
-
-    result: TsconfigAliases = {"base_url": base_url, "paths": paths}
-    if paths:
-        # `paths` targets resolve against baseUrl when it is set, otherwise
-        # against the config that declares them (TypeScript 4.1+).
-        result["paths_base"] = base_url if "baseUrl" in merged else merged.get("pathsDir", "")
-    out_dir = merged.get("outDir")
-    if out_dir:
-        root_dir = merged.get("rootDir")
-        if root_dir is None:
-            # tsc infers rootDir from `include`; the common `src/**/*` layout.
-            include = merged.get("include") or []
-            first = include[0] if include else ""
-            root_dir = first.split("*", 1)[0].rstrip("/") if "*" in first else ""
-        result["out_dir"] = out_dir
-        result["root_dir"] = root_dir
-
-    if not base_url and not paths and "out_dir" not in result:
-        return None
-    return result
-
-
-_TSCONFIG_INDEXES: weakref.WeakKeyDictionary[Callable[..., Any], _TsconfigIndex] = (
-    weakref.WeakKeyDictionary()
-)
-
-
-def _tsconfig_aliases_for(
-    file_id: str, get_file_content: Callable[[str], str | None] | None
-) -> TsconfigAliases | None:
-    """tsconfig settings that apply to ``file_id``, read once per project.
-
-    The index is keyed on the ``get_file_content`` callable, which
-    ``parse_project`` creates once per run, so configs are cached for one
-    analysis and dropped with it.
-    """
-    if get_file_content is None:
-        return None
-    try:
-        index = _TSCONFIG_INDEXES.get(get_file_content)
-    except TypeError:  # not weak-referenceable
-        return _TsconfigIndex(get_file_content).for_file(file_id)
-    if index is None:
-        index = _TsconfigIndex(get_file_content)
-        _TSCONFIG_INDEXES[get_file_content] = index
-    return index.for_file(file_id)
-
-
-def _resolve_alias_specifier(
-    specifier: str, aliases: TsconfigAliases, file_ids: set[str]
-) -> Dependency | None:
-    """Resolve a bare specifier against tsconfig paths/baseUrl, if possible."""
-    base_url = aliases["base_url"].strip("/")
-    paths_base = aliases.get("paths_base", base_url).strip("/")
-
-    def _try(candidate: str) -> Dependency | None:
-        normalized = normalize_file_id(candidate.lstrip("/"))
-        if not normalized:
-            return None
-        match = _find_matching_file(normalized, JS_TS_RESOLUTION_EXTENSIONS, file_ids)
-        return _make_file_dependency(match) if match else None
-
-    # paths aliases take precedence (e.g. "@app/*": ["src/*"])
-    for alias, targets in aliases["paths"].items():
-        for target in targets:
-            if alias.endswith("*") and target.endswith("*"):
-                prefix = alias[:-1]
-                if specifier.startswith(prefix):
-                    tail = specifier[len(prefix) :]
-                    mapped = target[:-1] + tail
-                    candidate = posixpath.join(paths_base, mapped) if paths_base else mapped
-                    dep = _try(candidate)
-                    if dep:
-                        return dep
-            elif alias == specifier:
-                candidate = posixpath.join(paths_base, target) if paths_base else target
-                dep = _try(candidate)
-                if dep:
-                    return dep
-
-    # baseUrl-relative resolution for non-aliased bare specifiers
-    if base_url:
-        dep = _try(posixpath.join(base_url, specifier))
-        if dep:
-            return dep
-    return None
-
-
-def _resolve_js_ts_dependency(
-    specifier: str,
-    file_id: str,
-    file_ids: set[str],
-    aliases: TsconfigAliases | None = None,
-) -> Dependency | None:
-    if specifier.startswith(".") or specifier.startswith("/"):
-        if specifier.startswith("/"):
-            base_candidate = normalize_file_id(specifier.lstrip("/"))
-        else:
-            base_dir = normalize_file_id(posixpath.dirname(file_id))
-            base_candidate = _safe_norm_join(base_dir, specifier)
-
-        if not base_candidate:
-            return None
-
-        match = _find_matching_file(base_candidate, JS_TS_RESOLUTION_EXTENSIONS, file_ids)
-        if match:
-            return _make_file_dependency(match)
-        out_dir = aliases.get("out_dir") if aliases else None
-        if aliases and out_dir and (base_candidate + "/").startswith(out_dir + "/"):
-            tail = base_candidate[len(out_dir) :].lstrip("/")
-            source = posixpath.join(aliases.get("root_dir", ""), tail)
-            match = _find_matching_file(source, JS_TS_RESOLUTION_EXTENSIONS, file_ids)
-            if match:
-                return _make_file_dependency(match)
-        return None
-
-    if aliases is not None:
-        alias_dep = _resolve_alias_specifier(specifier, aliases, file_ids)
-        if alias_dep:
-            return alias_dep
-
-    package_name = _extract_package_name(specifier)
-    if package_name:
-        return _make_package_dependency(package_name)
-    return None
-
-
-def _resolve_python_dependency(
-    import_entry: PythonImportEntry, file_id: str, file_ids: set[str]
-) -> list[Dependency]:
-    import_type = import_entry.get("type")
-    module_name = import_entry.get("module", "")
-
-    if import_type == "import":
-        internal_path = _find_python_absolute_module(module_name, file_ids)
-        if internal_path:
-            return [_make_file_dependency(internal_path)]
-
-        package_name = _extract_package_name(module_name)
-        return [_make_package_dependency(package_name)] if package_name else []
-
-    if import_type == "from":
-        if module_name.startswith("."):
-            return _resolve_relative_python_from(
-                module_name,
-                import_entry.get("names", []),
-                file_id,
-                file_ids,
-            )
-
-        internal_path = _find_python_absolute_module(module_name, file_ids)
-
-        # Check each imported name as a potential submodule of module_name.
-        # e.g. `from pkg import utils` may resolve to `pkg/utils.py`.
-        submodule_deps: list[Dependency] = []
-        for name in import_entry.get("names", []):
-            if name == "*":
-                continue
-            sub_path = _find_python_absolute_module(f"{module_name}.{name}", file_ids)
-            if sub_path:
-                submodule_deps.append(_make_file_dependency(sub_path))
-
-        if submodule_deps:
-            return submodule_deps
-
-        if internal_path:
-            return [_make_file_dependency(internal_path)]
-
-        package_name = _extract_package_name(module_name)
-        return [_make_package_dependency(package_name)] if package_name else []
-
-    return []
-
-
-def _resolve_relative_python_from(
-    module_path: str, imported_names: list[str], file_id: str, file_ids: set[str]
-) -> list[Dependency]:
-    dot_count = len(module_path) - len(module_path.lstrip("."))
-    remainder = module_path[dot_count:]
-    base_dir = normalize_file_id(posixpath.dirname(file_id))
-
-    for _ in range(max(0, dot_count - 1)):
-        base_dir = normalize_file_id(posixpath.dirname(base_dir))
-
-    resolved: list[Dependency] = []
-
-    if remainder:
-        candidate = _safe_norm_join(base_dir, remainder.replace(".", "/"))
-        internal = _find_python_module(candidate, file_ids)
-        if internal:
-            resolved.append(_make_file_dependency(internal))
-    else:
-        for imported_name in imported_names:
-            if imported_name == "*":
-                continue
-            candidate = _safe_norm_join(base_dir, imported_name.replace(".", "/"))
-            internal = _find_python_module(candidate, file_ids)
-            if internal:
-                resolved.append(_make_file_dependency(internal))
-
-    return _dedupe_dependencies(resolved)
-
-
-def _resolve_rust_dependency(
-    import_entry: RustImportEntry, file_id: str, file_ids: set[str]
-) -> list[Dependency]:
-    entry_type = import_entry.get("type")
-
-    if entry_type == "mod":
-        module_name = import_entry.get("module", "").strip()
-        if not module_name:
-            return []
-        base_dir = normalize_file_id(posixpath.dirname(file_id))
-        candidate = _safe_norm_join(base_dir, module_name)
-        resolved = _find_rust_module(candidate, file_ids)
-        return [_make_file_dependency(resolved)] if resolved else []
-
-    if entry_type == "extern":
-        crate_name = import_entry.get("crate", "").strip()
-        return [_make_package_dependency(crate_name)] if crate_name else []
-
-    if entry_type != "use":
-        return []
-
-    use_path = import_entry.get("path", "")
-    source_root = _infer_rust_source_root(file_id)
-
-    if use_path.startswith("crate::"):
-        parts = [part for part in use_path.removeprefix("crate::").split("::") if part]
-        resolved = _resolve_rust_path_by_prefix(source_root, parts, file_ids)
-        return [_make_file_dependency(resolved)] if resolved else []
-
-    if use_path.startswith("self::"):
-        parts = [part for part in use_path.removeprefix("self::").split("::") if part]
-        base_dir = normalize_file_id(posixpath.dirname(file_id))
-        resolved = _resolve_rust_path_by_prefix(base_dir, parts, file_ids)
-        return [_make_file_dependency(resolved)] if resolved else []
-
-    if use_path.startswith("super::"):
-        parts = [part for part in use_path.split("::") if part]
-        base_dir = normalize_file_id(posixpath.dirname(file_id))
-        while parts and parts[0] == "super":
-            parts.pop(0)
-            base_dir = normalize_file_id(posixpath.dirname(base_dir))
-
-        resolved = _resolve_rust_path_by_prefix(base_dir, parts, file_ids)
-        return [_make_file_dependency(resolved)] if resolved else []
-
-    parts = [part for part in use_path.split("::") if part]
-    resolved = _resolve_rust_path_by_prefix(source_root, parts, file_ids)
-    if resolved:
-        return [_make_file_dependency(resolved)]
-
-    package_name = parts[0] if parts else ""
-    return [_make_package_dependency(package_name)] if package_name else []
-
-
-def _resolve_rust_path_by_prefix(
-    base_dir: str, module_parts: list[str], file_ids: set[str]
-) -> str | None:
-    if not module_parts:
-        return None
-
-    for length in range(len(module_parts), 0, -1):
-        candidate = _safe_norm_join(base_dir, *module_parts[:length])
-        resolved = _find_rust_module(candidate, file_ids)
-        if resolved:
-            return resolved
-    return None
-
-
-def _infer_rust_source_root(file_id: str) -> str:
-    parts = list(PurePosixPath(file_id).parts)
-    if "src" in parts:
-        index = parts.index("src")
-        return normalize_file_id("/".join(parts[: index + 1]))
-    return "."
-
-
-def _find_python_absolute_module(module_name: str, file_ids: set[str]) -> str | None:
-    if not module_name:
-        return None
-    base = normalize_file_id(module_name.replace(".", "/"))
-    return _find_python_module(base, file_ids)
-
-
-def _find_python_module(base_candidate: str, file_ids: set[str]) -> str | None:
-    direct = normalize_file_id(f"{base_candidate}.py")
-    if direct in file_ids:
-        return direct
-
-    init_module = normalize_file_id(f"{base_candidate}/__init__.py")
-    if init_module in file_ids:
-        return init_module
-
-    return None
-
-
-def _find_rust_module(base_candidate: str, file_ids: set[str]) -> str | None:
-    direct = normalize_file_id(f"{base_candidate}.rs")
-    if direct in file_ids:
-        return direct
-
-    nested = normalize_file_id(f"{base_candidate}/mod.rs")
-    if nested in file_ids:
-        return nested
-
-    return None
-
-
-_TS_EMITTED_SOURCES = {
-    ".js": (".ts", ".tsx"),
-    ".jsx": (".tsx",),
-    ".mjs": (".mts",),
-    ".cjs": (".cts",),
-}
-# Non-code files bundlers let source import (`import "./globals.css"`).
-ASSET_EXTENSIONS = frozenset(
-    {
-        ".css",
-        ".scss",
-        ".sass",
-        ".less",
-        ".styl",
-        ".pcss",
-        ".svg",
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".gif",
-        ".webp",
-        ".avif",
-        ".ico",
-        ".bmp",
-        ".woff",
-        ".woff2",
-        ".ttf",
-        ".otf",
-        ".eot",
-        ".mp3",
-        ".mp4",
-        ".webm",
-        ".wav",
-        ".ogg",
-        ".html",
-        ".md",
-        ".mdx",
-        ".txt",
-        ".yaml",
-        ".yml",
-        ".toml",
-        ".graphql",
-        ".gql",
-        ".wasm",
-        ".glsl",
-        ".vert",
-        ".frag",
-    }
-)
-
-
-def _find_matching_file(
-    base_candidate: str, extensions: list[str], file_ids: set[str]
-) -> str | None:
-    normalized_base = normalize_file_id(base_candidate)
-    if normalized_base in file_ids:
-        return normalized_base
-
-    suffix = Path(normalized_base).suffix.lower()
-    if suffix in _TS_EMITTED_SOURCES:
-        # ESM TypeScript imports the emitted name: `./util.js` is `util.ts`.
-        stem = normalized_base[: -len(suffix)]
-        for source_ext in _TS_EMITTED_SOURCES[suffix]:
-            if f"{stem}{source_ext}" in file_ids:
-                return f"{stem}{source_ext}"
-        return None
-    # Only a real extension ends the search: `user.service` / `app.module`
-    # (NestJS, Angular) are dotted basenames that still need one appended.
-    if suffix in extensions or suffix in ASSET_EXTENSIONS:
-        return None
-
-    for extension in extensions:
-        with_extension = normalize_file_id(f"{normalized_base}{extension}")
-        if with_extension in file_ids:
-            return with_extension
-
-    for extension in extensions:
-        index_candidate = normalize_file_id(f"{normalized_base}/index{extension}")
-        if index_candidate in file_ids:
-            return index_candidate
-
-    return None
-
-
-def _extract_package_name(specifier: str) -> str | None:
-    if not specifier:
-        return None
-
-    if specifier.startswith("@"):
-        parts = specifier.split("/")
-        if len(parts) >= 2:
-            return f"{parts[0]}/{parts[1]}"
-        return specifier
-
-    return specifier.split("/", maxsplit=1)[0]
-
-
-def _dedupe_dependencies(dependencies: list[Dependency]) -> list[Dependency]:
-    seen: set[str] = set()
-    deduped: list[Dependency] = []
-    for dependency in dependencies:
-        dependency_id = dependency.get("id")
-        if not dependency_id or dependency_id in seen:
-            continue
-        seen.add(dependency_id)
-        deduped.append(dependency)
-    return deduped
-
-
-def _make_file_dependency(file_id: str) -> Dependency:
-    normalized = normalize_file_id(file_id)
-    return {"id": normalized, "label": normalized, "type": "file"}
-
-
-def _make_package_dependency(package_name: str) -> Dependency:
-    name = package_name.strip()
-    return {"id": f"pkg:{name}", "label": name, "type": "package"}
-
-
-def _safe_norm_join(*parts: str) -> str:
-    joined = "/".join(part for part in parts if part not in {"", "."})
-    normalized = normalize_file_id(posixpath.normpath(joined or "."))
-
-    if normalized.startswith("../") or normalized == "..":
-        return ""
-    return normalized
-
-
-def _format_import_entry(entry: Any) -> str:
-    """Return a human-readable string for a raw import entry from any parser."""
-    if isinstance(entry, dict):
-        specifier = (
-            entry.get("module")
-            or entry.get("path")
-            or entry.get("crate")
-            or entry.get("value")
-            or ""
-        )
-        return str(specifier)
-    return str(entry)

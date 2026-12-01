@@ -18,7 +18,7 @@ from archmap.core.parser import ParsedProject
 
 def analysis_input_key(parsed: ParsedProject, config: Mapping[str, Any]) -> str:
     """SHA-256 of the resolved analysis inputs of ``parsed`` under ``config``."""
-    from archmap import __version__
+    from archmap._version import __version__
 
     files = [
         {

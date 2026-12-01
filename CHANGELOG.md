@@ -4,6 +4,27 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Analyzing a directory that is itself a Python package lost almost every
+  internal edge.** `archmap analyze src/archmap` read `from archmap.cache
+  import ...` as the external package `pkg:archmap.cache`: the graph kept 2
+  internal edges out of 322, still reported a 100% resolution rate, and
+  `--fail-on-cycles` could not see cycles. This repository's own CI self-check
+  runs exactly that command, so it could never fail. When the analyzed
+  directory has an `__init__.py`, imports of its own name now resolve inside
+  it (`pkg.cache` -> `cache.py`, `pkg` -> `__init__.py`); other packages are
+  unaffected (`requests.utils` stays external even next to a `utils.py`).
+  Report cache schema 8.
+- **ArchMAP's own 13-file import cycle**, through `archmap/__init__.py`,
+  `cache.py` and `core/parser/__init__.py`, is gone (health on this
+  repository 58 -> 70). The version lives in `archmap/_version.py` (hatch and
+  `scripts/check_tag_version.py` read it there), so the cache and the file
+  index stamp their output without importing the package root. The import
+  resolvers that `core/parser/__init__.py` and `core/parser/resolvers.py`
+  both defined are one module now: 14 functions were copied byte for byte,
+  and of the 4 that differed one copy was never called. The Python resolver
+  test exercised the unused copy; it now tests the one the parser runs.
+
 ## [1.9.0] - 2026-12-01
 
 ### Changed

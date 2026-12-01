@@ -50,6 +50,13 @@ Discovers all source files under `project_path` and calls the language-specific 
 | `csharp_parser.py` | C# | tree-sitter / regex — `using`, `global using`, aliases |
 | `cpp_parser.py` | C / C++ | tree-sitter / regex — `#include <…>` vs `#include "…"` |
 
+Import specifiers become file ids in `resolvers.py`, the one module every
+sub-parser resolves through (tsconfig `paths`/`extends`, Python package roots,
+Rust crate paths, Go `replace`, PHP PSR-4, C# namespaces, C/C++ includes). It
+imports no parser, so the parsers and the package that registers them stay
+acyclic. When the analyzed directory is itself a Python package (it has an
+`__init__.py`), imports of its own name resolve inside it.
+
 ### Tree-sitter as a resilient primary parser
 
 Except for Python (which uses the standard-library `ast`), every parser routes

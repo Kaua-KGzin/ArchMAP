@@ -52,7 +52,7 @@ class RustParser(ParserPlugin):
         file_ids: set[str],
         **kwargs: Any,
     ) -> list[Dependency]:
-        from archmap.core.parser import _resolve_rust_dependency
+        from archmap.core.parser.resolvers import _resolve_rust_dependency
 
         resolved: list[Dependency] = []
         for entry in import_entries:

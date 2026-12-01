@@ -93,10 +93,10 @@ def test_no_cache_flag_reaches_analysis(monkeypatch, tmp_path: Path) -> None:
 
 
 def test_cache_fingerprint_changes_with_version(monkeypatch, tmp_path: Path) -> None:
-    import archmap
+    import archmap._version
     from archmap.cache import compute_fingerprint
 
     (tmp_path / "a.py").write_text("import os\n")
     before = compute_fingerprint(tmp_path, {})
-    monkeypatch.setattr(archmap, "__version__", "999.0.0")
+    monkeypatch.setattr(archmap._version, "__version__", "999.0.0")
     assert compute_fingerprint(tmp_path, {}) != before

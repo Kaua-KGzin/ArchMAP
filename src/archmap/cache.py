@@ -22,7 +22,8 @@ _MAX_CACHE_BYTES = 256 * 1024 * 1024
 # 5: incremental analysis (analysisQuality.incremental, the analysis-input key).
 # 6: cycleDetails[].kind and metrics.entityCycleCount (entity navigation cycles).
 # 7: absolute god-module / dependency-explosion thresholds (risks, health score).
-_REPORT_SCHEMA = 7
+# 8: a directory that is itself a Python package resolves `pkg.x` imports.
+_REPORT_SCHEMA = 8
 
 
 @dataclasses.dataclass(frozen=True)
@@ -61,7 +62,7 @@ def scan_project(project_root: Path, config: Any) -> ProjectScan:
     entry). ``[analysis.limits] time_budget_seconds`` is left out for the same
     reason.
     """
-    from archmap import __version__
+    from archmap._version import __version__
     from archmap.utils.file_utils import discover_source_files
 
     # The analyzer itself is part of the input: a report produced by an older

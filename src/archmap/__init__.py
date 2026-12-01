@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import cast
 
+from archmap._version import __version__
 from archmap.config import ProjectConfig as ArchMapConfig
 from archmap.config import load_project_config
 from archmap.core import analyze_project as _analyze_project_impl
@@ -40,8 +41,6 @@ from archmap.types import (
     TopRiskFileEntry,
     UnresolvedImportEntry,
 )
-
-__version__ = "1.9.0"
 
 
 def analyze_project(
