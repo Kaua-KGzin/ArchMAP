@@ -2,7 +2,16 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from archmap.utils.file_utils import normalize_file_id, percentile
+from archmap.utils.file_utils import normalize_file_id
+
+# Absolute floors, the same for every project. A per-project percentile flagged
+# the top decile of any codebase by construction, so the health penalties for
+# god modules and explosions were always spent on projects past ~40 files.
+GOD_MODULE_MIN_OUTGOING = 20
+EXPLOSION_MIN_CONNECTIONS = 30
+# A file whose dependencies are nearly all incoming (out / (in + out) at or
+# below this) is a stable abstraction: fan-in is what it is for, not a risk.
+STABLE_MAX_INSTABILITY = 0.1
 
 LAYER_ORDER = {
     "cli": 5,
@@ -41,13 +50,8 @@ def detect_architectural_risks(
     # the graph (and in layer checks) but is not ranked or used for thresholds.
     file_nodes = [node for node in all_file_nodes if not node.get("vendored")]
 
-    outgoing_values = [int(node.get("outgoing", 0)) for node in file_nodes]
-    total_connections = [
-        int(node.get("outgoing", 0)) + int(node.get("incoming", 0)) for node in file_nodes
-    ]
-
-    god_threshold = max(8, percentile(outgoing_values, 0.9))
-    explosion_threshold = max(12, percentile(total_connections, 0.9))
+    god_threshold = GOD_MODULE_MIN_OUTGOING
+    explosion_threshold = EXPLOSION_MIN_CONNECTIONS
 
     god_modules = [
         {"file": node["id"], "outgoing": int(node.get("outgoing", 0))}
@@ -64,6 +68,7 @@ def detect_architectural_risks(
         }
         for node in file_nodes
         if int(node.get("incoming", 0)) + int(node.get("outgoing", 0)) >= explosion_threshold
+        and not _is_stable(node)
     ]
 
     layer_violations: list[dict] = []
@@ -135,6 +140,13 @@ def detect_architectural_risks(
             "dependency_explosion_min_connections": explosion_threshold,
         },
     }
+
+
+def _is_stable(node: dict) -> bool:
+    incoming = int(node.get("incoming", 0))
+    outgoing = int(node.get("outgoing", 0))
+    total = incoming + outgoing
+    return total > 0 and outgoing / total <= STABLE_MAX_INSTABILITY
 
 
 def _score_file(

@@ -21,7 +21,8 @@ _MAX_CACHE_BYTES = 256 * 1024 * 1024
 # 4: capped impactedFiles (impactedFilesTruncated) and the soft time budget.
 # 5: incremental analysis (analysisQuality.incremental, the analysis-input key).
 # 6: cycleDetails[].kind and metrics.entityCycleCount (entity navigation cycles).
-_REPORT_SCHEMA = 6
+# 7: absolute god-module / dependency-explosion thresholds (risks, health score).
+_REPORT_SCHEMA = 7
 
 
 @dataclasses.dataclass(frozen=True)

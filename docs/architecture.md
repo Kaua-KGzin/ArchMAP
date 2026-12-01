@@ -122,8 +122,8 @@ Detects three architecture smell categories:
 
 | Risk | Detection | Threshold |
 |---|---|---|
-| **God module** | `outgoing ≥` p90 or 8 | Dynamic, per-project |
-| **Dependency explosion** | `incoming + outgoing ≥` p90 or 12 | Dynamic, per-project |
+| **God module** | `outgoing ≥ 20` | Absolute, same for every project |
+| **Dependency explosion** | `incoming + outgoing ≥ 30`, unless the file is stable (`outgoing / total ≤ 0.1`) | Absolute, same for every project |
 | **Layer violation** | Lower-rank layer imports higher-rank layer | Hardcoded `LAYER_ORDER` map |
 
 Built-in layer ranks (higher = closer to user):
