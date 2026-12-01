@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Kaua-KGzin/ArchMAP@v1.8.0
+      - uses: Kaua-KGzin/ArchMAP@v1.9.0
         with:
           comment: "true"
 ```
@@ -72,13 +72,13 @@ and the ArchMAP version, so a new version never reads an old cache:
       - uses: actions/cache@v4
         with:
           path: .archmap
-          key: archmap-${{ runner.os }}-1.8.0-${{ github.sha }}
+          key: archmap-${{ runner.os }}-1.9.0-${{ github.sha }}
           restore-keys: |
-            archmap-${{ runner.os }}-1.8.0-
-      - uses: Kaua-KGzin/ArchMAP@v1.8.0
+            archmap-${{ runner.os }}-1.9.0-
+      - uses: Kaua-KGzin/ArchMAP@v1.9.0
 ```
 
-Put the cache step before the ArchMAP step and replace `1.8.0` with the version
+Put the cache step before the ArchMAP step and replace `1.9.0` with the version
 you pin. A restored entry is validated per file by content hash, so a stale or
 moved cache degrades to a full run, never to a wrong report.
 
