@@ -266,6 +266,13 @@ change state only answer loopback requests that send JSON. See
 
 ## What's new
 
+- **1.9.0**: field-tested accuracy — god modules and dependency explosions use
+  absolute thresholds (20 outgoing; 30 connections, stable files exempt), so
+  the health score no longer costs every mid-size project 30 points; Maven,
+  Jest and .NET test folders stay out of the graph; EF entity cycles weigh a
+  quarter of a code cycle; big graphs open grouped by folder; `context` finds
+  the file named in the task (12.9 s -> 2.7 s on 4,410 files); `audit` skips
+  rules a file cannot match; report cache schema 7.
 - **1.8.0**: incremental analysis — a repeat run reads and parses only the
   files that changed and reuses the stored graph analysis when the resolved
   graph is unchanged (`.archmap/files.json` + `.archmap/cache.json`). On 20,000

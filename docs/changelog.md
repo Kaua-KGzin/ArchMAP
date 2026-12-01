@@ -4,6 +4,74 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-01
+
+### Changed
+- **EF Core entity cycles weighed like code cycles.** Entities that reference
+  each other from both ends of a relation (`Sale.Customer` /
+  `Customer.Sales`) form a dependency cycle, the intended shape of an EF
+  model. On a 242-file C#/TypeScript solution they were 3 of 6 cycles, each a
+  high-severity finding. A cycle whose members are linked only by
+  auto-property navigation properties is now an *entity navigation cycle*:
+  `kind: "entity"` in `cycleDetails`, `metrics.entityCycleCount`, a
+  low-severity finding, and 3 health points instead of 12 (code and entity
+  cycles still share the 30-point cap, listed as separate drivers). Any other
+  use of the other entity (a method call, a static member) keeps it a code
+  cycle. C# only for now. `--fail-on-cycles` still counts every cycle.
+- **The web UI opens big graphs grouped by folder.** A 242-file solution's
+  file graph (389 nodes, 1,222 edges) was an unreadable hairball. Above 150
+  files the Graph view now starts with one node per folder, cut at the
+  shallowest depth that gives at least 8 folders (the first segment alone was
+  just the solution's top-level projects), with edges summed per
+  folder pair. Clicking a folder opens its files, or its sub-folders while it
+  still has over 150 files (a 4,410-file project with a vendored C library
+  opens in 0.5 s); a toolbar button switches between folders and all files.
+- `improve` no longer flattens sub-folders of a file that is already in the
+  right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
+  `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
+- **`archmap risk` showed "Risk score: 0, Signals: none" for most files**, and
+  the PR report's per-file `riskScoreDelta` was wrong for the same reason. Both
+  looked a file up in `risks.top_risk_files`, which keeps only 15 entries, and
+  read "missing" as "no risk": on a real 242-file project a file in a confirmed
+  cycle scored 0 (it scores 33, `circular_dependency`), and a file entering or
+  leaving the list showed its whole score as the change. A new
+  `file_risk_scores(report)` rebuilds any file's score from the complete lists
+  the report already stores, with the analyzer's own rules (no cache change);
+  on two real projects it matches the top-15 entries exactly.
+- **The CLI narrative is English by default.** `analyze`, `explain` and `serve`
+  printed English output with a Portuguese summary and insights ("Cuidado: A
+  arquitetura está em um estado instável"). They are now English; `--lang pt`
+  or `ARCHMAP_LANG=pt` renders them in Portuguese, headings included. The
+  report stores English, and the text is rendered from the report's data at
+  print time, so a cached report never prints stale or mixed-language text.
+- `archmap diff` and `archmap history` take the repository path positionally,
+  like every other command (`archmap history .`, `archmap diff main HEAD .`);
+  `--repo` still works, and giving two different paths is an error.
+- `archmap context`: a matching file too big for the remaining budget now
+  comes as an excerpt (line ranges around its matches, counted at their own
+  size) instead of being skipped or, when it was the best file, being the whole
+  answer. On ArchMAP itself, "impact analysis is slow on big graphs" used to
+  return one 10,553-token file; it now returns 8 files in budget, with
+  `impact_analyzer.py` second. New fields: `excerpt`, `fileTokens`.
+
+### Performance
+- **`archmap audit` skips code rules a file cannot match.** On a 4,410-file
+  C project (a vendored ffmpeg) the audit took 36 s, 10.6 s of it in six C
+  rules that found 46 matches: each pattern starts with a lookbehind, so the
+  regex engine tried every position of the 70 MB instead of jumping to
+  `strcpy` or `system`. Each rule now carries the literals one of which every
+  match must contain, derived from its parsed pattern (40 of 42 rules), and is
+  not run on a file without them. Same findings on 5,339 files from three
+  projects; the rule scan went from 12.4 s to 2.9 s and the audit to 23 s.
+- **`archmap audit` 18.9 s -> 5.3 s on a real 308-file repository** (with the
+  gitignore fix above). The secret scan skips a rule when the literal every
+  match of it contains (`AKIA`, `sk-ant-`, `://`...) is absent from the file:
+  identical findings on 1,214 real files, 4.5x faster. `strip_comments` jumps
+  between quotes and comment openers instead of walking every character:
+  identical output (equivalence test against the old scanner on random and real
+  sources), 13x faster; it is also used by the C#, Java, JS, Rust, PHP and C++
+  regex parsers, so the parse stage of a C#-heavy project got about 18 % faster.
+
 ### Fixed
 - **Health score: most projects past ~40 files lost 30 points by
   construction.** God modules and dependency explosions were the files above
@@ -63,25 +131,6 @@ All notable changes to this project are documented in this file.
   first in all five tasks measured on that project (was 12, 1, 43, 4, 3) and
   in four of six on ArchMAP's own source (the other two are second; was
   1, 6, 4, 1, 4, 4).
-### Performance
-- **`archmap audit` skips code rules a file cannot match.** On a 4,410-file
-  C project (a vendored ffmpeg) the audit took 36 s, 10.6 s of it in six C
-  rules that found 46 matches: each pattern starts with a lookbehind, so the
-  regex engine tried every position of the 70 MB instead of jumping to
-  `strcpy` or `system`. Each rule now carries the literals one of which every
-  match must contain, derived from its parsed pattern (40 of 42 rules), and is
-  not run on a file without them. Same findings on 5,339 files from three
-  projects; the rule scan went from 12.4 s to 2.9 s and the audit to 23 s.
-- **`archmap audit` 18.9 s -> 5.3 s on a real 308-file repository** (with the
-  gitignore fix above). The secret scan skips a rule when the literal every
-  match of it contains (`AKIA`, `sk-ant-`, `://`...) is absent from the file:
-  identical findings on 1,214 real files, 4.5x faster. `strip_comments` jumps
-  between quotes and comment openers instead of walking every character:
-  identical output (equivalence test against the old scanner on random and real
-  sources), 13x faster; it is also used by the C#, Java, JS, Rust, PHP and C++
-  regex parsers, so the parse stage of a C#-heavy project got about 18 % faster.
-
-### Fixed
 - **`archmap audit` reported code sinks in files git ignores.** It is git-aware
   for secrets (a secret in an uncommitted file is reported as local, at lower
   severity) but ran code and data-flow checks on every file, so a gitignored
@@ -100,48 +149,6 @@ All notable changes to this project are documented in this file.
   no longer votes for a group; and test files stay in their test folder or
   test project. That solution now gets its five real projects as groups and
   no moves.
-
-### Changed
-- **EF Core entity cycles weighed like code cycles.** Entities that reference
-  each other from both ends of a relation (`Sale.Customer` /
-  `Customer.Sales`) form a dependency cycle, the intended shape of an EF
-  model. On a 242-file C#/TypeScript solution they were 3 of 6 cycles, each a
-  high-severity finding. A cycle whose members are linked only by
-  auto-property navigation properties is now an *entity navigation cycle*:
-  `kind: "entity"` in `cycleDetails`, `metrics.entityCycleCount`, a
-  low-severity finding, and 3 health points instead of 12 (code and entity
-  cycles still share the 30-point cap, listed as separate drivers). Any other
-  use of the other entity (a method call, a static member) keeps it a code
-  cycle. C# only for now. `--fail-on-cycles` still counts every cycle.
-- **The web UI opens big graphs grouped by folder.** A 242-file solution's
-  file graph (389 nodes, 1,222 edges) was an unreadable hairball. Above 150
-  files the Graph view now starts with one node per folder, cut at the
-  shallowest depth that gives at least 8 folders (the first segment alone was
-  just the solution's top-level projects), with edges summed per
-  folder pair. Clicking a folder opens its files, or its sub-folders while it
-  still has over 150 files (a 4,410-file project with a vendored C library
-  opens in 0.5 s); a toolbar button switches between folders and all files.
-- `improve` no longer flattens sub-folders of a file that is already in the
-  right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
-  `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
-- **`archmap risk` showed "Risk score: 0, Signals: none" for most files**, and
-  the PR report's per-file `riskScoreDelta` was wrong for the same reason. Both
-  looked a file up in `risks.top_risk_files`, which keeps only 15 entries, and
-  read "missing" as "no risk": on a real 242-file project a file in a confirmed
-  cycle scored 0 (it scores 33, `circular_dependency`), and a file entering or
-  leaving the list showed its whole score as the change. A new
-  `file_risk_scores(report)` rebuilds any file's score from the complete lists
-  the report already stores, with the analyzer's own rules (no cache change);
-  on two real projects it matches the top-15 entries exactly.
-### Changed
-- **The CLI narrative is English by default.** `analyze`, `explain` and `serve`
-  printed English output with a Portuguese summary and insights ("Cuidado: A
-  arquitetura está em um estado instável"). They are now English; `--lang pt`
-  or `ARCHMAP_LANG=pt` renders them in Portuguese, headings included. The
-  report stores English, and the text is rendered from the report's data at
-  print time, so a cached report never prints stale or mixed-language text.
-
-### Fixed
 - **`archmap explain` contradicted itself.** It printed "Detected style:
   modular_monolith" and, a few lines below, "Style: General Project ... no
   common patterns" for a real .NET solution with `Services/`, `Domain/`,
@@ -165,16 +172,6 @@ All notable changes to this project are documented in this file.
   `Archlab.Backend/Services/SaleService.c` and `.../Migrations/PdvDbContex`:
   the file name, the part that tells files apart, was what went. Long paths
   are now cut on the left (`…ab.Backend/Services/SaleService.cs`).
-### Changed
-- `archmap diff` and `archmap history` take the repository path positionally,
-  like every other command (`archmap history .`, `archmap diff main HEAD .`);
-  `--repo` still works, and giving two different paths is an error.
-- `archmap context`: a matching file too big for the remaining budget now
-  comes as an excerpt (line ranges around its matches, counted at their own
-  size) instead of being skipped or, when it was the best file, being the whole
-  answer. On ArchMAP itself, "impact analysis is slow on big graphs" used to
-  return one 10,553-token file; it now returns 8 files in budget, with
-  `impact_analyzer.py` second. New fields: `excerpt`, `fileTokens`.
 
 ## [1.8.0] - 2026-11-30
 

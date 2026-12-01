@@ -31,7 +31,18 @@ Released; see the [changelog](changelog.md#180-2026-11-30):
 
 The other two v1.8.0 items did not ship and move to v1.9.0 (see below).
 
-## Next — v1.9.0
+## v1.9.0 (2026-12-01) — field-tested accuracy
+
+Released; see the [changelog](changelog.md#190-2026-12-01). Every command was
+run against real projects (a 199-file C#/TypeScript POS, a 4,410-file
+Python + C repository, a Spring Boot service) and each wrong or slow result
+became a fix with a test: absolute god-module / explosion thresholds, test
+folders out of the graph, EF entity cycles, folder-grouped big graphs, faster
+`context` and `audit`.
+
+The planned items below did not ship and move to v1.10.0.
+
+## Next — v1.10.0
 
 Carried over from v1.8.0:
 
