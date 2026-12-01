@@ -1,4 +1,5 @@
 import * as toolkit from "./toolkit.js";
+import { buildGroupedElements, inFolder, shouldGroup } from "./graph-groups.js";
 
 const FILE_COLOR   = "#6173e0";
 const PKG_COLOR    = "#62b386";
@@ -6,7 +7,10 @@ const CYCLE_COLOR  = "#d35266";
 const EDGE_COLOR   = "#c4cad5";
 const TRACE_COLORS = ["#5667d8", "#7e8de6", "#a8b0ee", "#c8cef4", "#dde0f8"];
 
-const state = { folder: "all", cyclesOnly: false, search: "", heatmap: false };
+// grouped: one node per folder (default above GROUP_THRESHOLD files);
+// groupPrefix: the folder opened from the grouped view, null for all files;
+// grouped with a prefix shows that folder's sub-folders (big folders).
+const state = { folder: "all", cyclesOnly: false, search: "", heatmap: false, grouped: false, groupPrefix: null };
 
 const el = {
   graph:         document.getElementById("graph"),
@@ -19,6 +23,7 @@ const el = {
   zoomOutBtn:    document.getElementById("zoomOutBtn"),
   fitBtn:        document.getElementById("fitBtn"),
   layoutBtn:     document.getElementById("layoutBtn"),
+  groupBtn:      document.getElementById("groupBtn"),
   resetBtn:      document.getElementById("resetBtn"),
   summary:       document.getElementById("summary"),
   criticalList:  document.getElementById("criticalList"),
@@ -284,8 +289,8 @@ function populateFolderFilter(nodes) {
    Graph
    ============================================================ */
 
-function initGraph(report) {
-  const elements = [
+function fileElements(report) {
+  return [
     ...report.nodes.map(n => ({
       data: {
         id: n.id, label: n.label, type: n.type,
@@ -301,21 +306,103 @@ function initGraph(report) {
       data: { id: e.id, source: e.source, target: e.target, isCircular: Boolean(e.isCircular) },
     })),
   ];
+}
+
+function groupedElements(report) {
+  const { elements } = buildGroupedElements(report.nodes, report.edges, state.groupPrefix);
+  for (const element of elements) {
+    if (element.data.type === "group") element.data.folder = element.data.folderPath.split("/")[0];
+  }
+  return elements;
+}
+
+function layoutOptions(animate = true) {
+  const options = {
+    name: "cose",
+    animate: animate && !document.body.classList.contains("no-animations"), fit: true, padding: 60,
+    idealEdgeLength: 110, nodeOverlap: 14, nodeRepulsion: 9000, gravity: 0.6,
+  };
+  if (!state.grouped && state.groupPrefix === null) return options;
+  // Unconstrained, cose stacked folder boxes (and an opened folder's files)
+  // in a tall column that fit() shrank to ~20 %. A box shaped like the canvas,
+  // growing with the node count, keeps labels readable (~60 % on a 242-file
+  // solution's folders).
+  const shown = cy.nodes(":visible").length;
+  const scale = Math.min(4, Math.max(1.3, Math.sqrt(shown / 15)));
+  return {
+    ...options, padding: 30, nodeOverlap: 20, nodeRepulsion: 12000, gravity: 1,
+    nodeDimensionsIncludeLabels: true,
+    boundingBox: { x1: 0, y1: 0, w: cy.width() * scale, h: cy.height() * scale },
+  };
+}
+
+/** Swap the graph between the folder view and the file view, then lay it out. */
+function renderGraphMode(animate = true) {
+  cy.elements().remove();
+  cy.add(state.grouped ? groupedElements(reportData) : fileElements(reportData));
+  updateGroupButton();
+  applyFilters();
+  // Only what is shown: laying out the hidden files of other folders too
+  // squeezed an opened folder into a corner.
+  cy.elements(":visible").layout(layoutOptions(animate)).run();
+  const files = reportData.nodes.filter(
+    n => n.type === "file" && (state.groupPrefix === null || inFolder(n.id, state.groupPrefix)),
+  ).length;
+  let hint = t("selectionHint");
+  if (state.grouped) hint = t("groupedHint").replace("{n}", files);
+  else if (state.groupPrefix !== null) hint = t("folderOpenHint").replace("{folder}", state.groupPrefix);
+  el.selectionInfo.innerHTML = `<p class="selection-muted">${escHtml(hint)}</p>`;
+}
+
+function updateGroupButton() {
+  const label = el.groupBtn?.querySelector("span");
+  if (!label) return;
+  let key = "groupByFolder";
+  if (state.groupPrefix !== null) key = "backToFolders";
+  else if (state.grouped) key = "showAllFiles";
+  label.setAttribute("data-i18n", key);
+  label.textContent = t(key);
+}
+
+/**
+ * Features that point at files (focus, highlight, trace) need file nodes: from
+ * the folder view, or a folder that does not hold them, switch to all files.
+ * The layout runs without animation so the nodes have their final positions.
+ */
+function ensureFilesShown(ids) {
+  if (!cy) return;
+  const hidden = state.grouped
+    || (state.groupPrefix !== null && ids.some(id => !inFolder(id, state.groupPrefix)));
+  if (!hidden) return;
+  state.grouped = false;
+  state.groupPrefix = null;
+  renderGraphMode(false);
+}
+
+function initGraph(report) {
+  const files = report.nodes.filter(n => n.type === "file").length;
+  state.grouped = shouldGroup(files);
+  state.groupPrefix = null;
 
   cy = cytoscape({
     container: el.graph,
-    elements,
+    elements: [],
     wheelSensitivity: 0.2,
     style: buildStylesheet(),
-    layout: {
-      name: "cose",
-      animate: true, fit: true, padding: 60,
-      idealEdgeLength: 110, nodeOverlap: 14,
-      nodeRepulsion: 9000, gravity: 0.6,
-    },
   });
+  renderGraphMode();
 
   cy.on("tap", "node", (e) => {
+    if (e.target.data("type") === "group") {
+      // A folder still too big to read opens as its own sub-folders; the
+      // files directly in a folder ("<folder>/.") always open as files.
+      const folder = e.target.data("folderPath");
+      const direct = folder === "." || folder.endsWith("/.");
+      state.grouped = !direct && shouldGroup(e.target.data("count"));
+      state.groupPrefix = folder;
+      renderGraphMode();
+      return;
+    }
     highlightNode(e.target);
     renderSelection(e.target);
   });
@@ -356,6 +443,25 @@ function buildStylesheet() {
     {
       selector: 'node[type = "file"]',
       style: { shape: "round-rectangle", width: 38, height: 22, "background-color": FILE_COLOR },
+    },
+    {
+      selector: 'node[type = "group"]',
+      // Label inside the box, the box as wide as its label and as tall as the
+      // folder is big, so names do not pile up under the nodes.
+      style: {
+        shape: "round-rectangle", "background-color": FILE_COLOR, "background-opacity": 0.9,
+        width: (n) => Math.max(70, String(n.data("label")).length * 6.6 + 24),
+        height: "mapData(count, 1, 120, 30, 64)",
+        "text-valign": "center", "text-margin-y": 0, color: "#fff",
+        "font-size": 11, "font-weight": 600, "text-max-width": 400,
+      },
+    },
+    {
+      selector: "edge[weight]",
+      style: {
+        width: "mapData(weight, 1, 40, 1.2, 9)", label: "data(weight)", "font-size": 9,
+        color: "#7a8497", "text-background-color": "#fff", "text-background-opacity": 0.8,
+      },
     },
     {
       selector: 'node[type = "package"]',
@@ -401,6 +507,13 @@ function bindControls() {
   el.zoomInBtn.addEventListener("click", () => cy.zoom({ level: cy.zoom() * 1.2, renderedPosition: { x: el.graph.clientWidth / 2, y: el.graph.clientHeight / 2 } }));
   el.zoomOutBtn.addEventListener("click", () => cy.zoom({ level: cy.zoom() / 1.2, renderedPosition: { x: el.graph.clientWidth / 2, y: el.graph.clientHeight / 2 } }));
   el.fitBtn.addEventListener("click", () => cy.fit(cy.elements(":visible"), 60));
+  // Folder view -> all files; file view (whole or one folder) -> folder view.
+  el.groupBtn?.addEventListener("click", () => {
+    // Inside a folder: back to the top-level folders. Otherwise toggle.
+    state.grouped = state.groupPrefix !== null ? true : !state.grouped;
+    state.groupPrefix = null;
+    renderGraphMode();
+  });
   el.layoutBtn.addEventListener("click", () => {
     let uiCfg = { layout: "cose" };
     try { uiCfg = { ...uiCfg, ...(JSON.parse(localStorage.getItem("archmap.config.ui")) ?? {}) }; } catch (_) {}
@@ -518,8 +631,10 @@ function applyFilters() {
 
   cy.nodes().forEach(node => {
     let show = true;
-    if (node.data("type") === "file") {
+    const type = node.data("type");
+    if (type === "file" || type === "group") {
       if (state.folder !== "all" && node.data("folder") !== state.folder) show = false;
+      if (type === "file" && state.groupPrefix !== null && !inFolder(node.id(), state.groupPrefix)) show = false;
       if (state.cyclesOnly && !node.data("isCircular")) show = false;
     } else {
       show = !state.cyclesOnly;
@@ -637,6 +752,7 @@ function activeToolkitView() {
 /** Show the graph canvas, select `id`, and center on it. Returns false if absent. */
 function focusGraphNode(id) {
   if (!cy) return false;
+  ensureFilesShown([id]);
   const node = cy.getElementById(id);
   if (!node.length) return false;
   switchCanvasTab("graph");
@@ -649,6 +765,7 @@ function focusGraphNode(id) {
 
 /** Dim everything except `ids` (and the edges between them), then fit them in view. */
 function highlightGraphFiles(ids) {
+  ensureFilesShown(ids);
   if (!cy) return;
   switchCanvasTab("graph");
   const wanted = new Set(ids);
@@ -860,6 +977,7 @@ function traceFromQuery(query) {
 
 function traceFromNodeId(nodeId) {
   if (!reportData) return;
+  ensureFilesShown([nodeId]);
 
   const edges = reportData.edges ?? [];
   const outgoing = {};
@@ -1112,7 +1230,7 @@ const _TRANSLATIONS = {
     serviceMap:"Service Map",serviceMapSub:"Dependency topology and architectural risk hotspots.",
     archHealth:"Architecture Health",cycles:"Cycles",layerViol:"Layer viol.",godFiles:"God files",avgComplex:"Avg complex.",
     risksAnomalies:"Risks & Anomalies",graphControls:"Graph Controls",filterByFolder:"Filter by folder",onlyCircular:"Only circular dependencies",heatmapMode:"Heatmap (complexity)",
-    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Fit",relayout:"Relayout",clearHighlight:"Clear highlight",criticalFiles:"Critical files",
+    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Fit",relayout:"Relayout",groupByFolder:"Group by folder",showAllFiles:"Show all files",backToFolders:"Back to folders",groupedHint:"Grouped by folder ({n} files). Click a folder to open its files.",folderOpenHint:"Files in {folder}. Use Back to folders to return.",clearHighlight:"Clear highlight",criticalFiles:"Critical files",
     insightsTitle:"Architecture Report",insightsSub:"AI-generated analysis of your codebase structure.",
     insHealthScore:"Health score",insFilesAnalyzed:"Files analysed",insTotalDeps:"Total dependencies",insCircularDeps:"Circular dependencies",insExternalPkgs:"External packages",insRuleViols:"Rule violations",insAvgComplex:"Avg complexity",insCriticalFiles:"Critical files",
     rulesTitle:"Architecture Rules",rulesSub:"Layer hierarchy, violations, and structural constraints.",
@@ -1145,7 +1263,7 @@ const _TRANSLATIONS = {
     serviceMap:"Mapa de Serviços",serviceMapSub:"Topologia de dependências e hotspots de risco arquitetural.",
     archHealth:"Saúde da Arquitetura",cycles:"Ciclos",layerViol:"Viol. de camada",godFiles:"Arquivos deus",avgComplex:"Complex. média",
     risksAnomalies:"Riscos & Anomalias",graphControls:"Controles do Grafo",filterByFolder:"Filtrar por pasta",onlyCircular:"Apenas dependências circulares",heatmapMode:"Mapa de calor (complexidade)",
-    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Ajustar",relayout:"Reorganizar",clearHighlight:"Limpar destaque",criticalFiles:"Arquivos críticos",
+    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Ajustar",relayout:"Reorganizar",groupByFolder:"Agrupar por pasta",showAllFiles:"Mostrar todos os arquivos",backToFolders:"Voltar às pastas",groupedHint:"Agrupado por pasta ({n} arquivos). Clique numa pasta para ver os arquivos.",folderOpenHint:"Arquivos de {folder}. Use Voltar às pastas para retornar.",clearHighlight:"Limpar destaque",criticalFiles:"Arquivos críticos",
     insightsTitle:"Relatório de Arquitetura",insightsSub:"Análise gerada por IA da estrutura do código.",
     insHealthScore:"Pontuação de saúde",insFilesAnalyzed:"Arquivos analisados",insTotalDeps:"Total de dependências",insCircularDeps:"Dependências circulares",insExternalPkgs:"Pacotes externos",insRuleViols:"Violações de regra",insAvgComplex:"Complexidade média",insCriticalFiles:"Arquivos críticos",
     rulesTitle:"Regras de Arquitetura",rulesSub:"Hierarquia de camadas, violações e restrições estruturais.",
@@ -1178,7 +1296,7 @@ const _TRANSLATIONS = {
     serviceMap:"Mapa de Servicios",serviceMapSub:"Topología de dependencias y puntos críticos de riesgo arquitectónico.",
     archHealth:"Salud de la Arquitectura",cycles:"Ciclos",layerViol:"Viol. de capa",godFiles:"Archivos dios",avgComplex:"Compl. promedio",
     risksAnomalies:"Riesgos y Anomalías",graphControls:"Controles del Grafo",filterByFolder:"Filtrar por carpeta",onlyCircular:"Solo dependencias circulares",heatmapMode:"Mapa de calor (complejidad)",
-    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Ajustar",relayout:"Reorganizar",clearHighlight:"Limpiar resaltado",criticalFiles:"Archivos críticos",
+    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Ajustar",relayout:"Reorganizar",groupByFolder:"Agrupar por carpeta",showAllFiles:"Mostrar todos los archivos",backToFolders:"Volver a carpetas",groupedHint:"Agrupado por carpeta ({n} archivos). Haz clic en una carpeta para ver sus archivos.",folderOpenHint:"Archivos de {folder}. Usa Volver a carpetas para regresar.",clearHighlight:"Limpiar resaltado",criticalFiles:"Archivos críticos",
     insightsTitle:"Informe de Arquitectura",insightsSub:"Análisis generado por IA de la estructura del código.",
     insHealthScore:"Puntuación de salud",insFilesAnalyzed:"Archivos analizados",insTotalDeps:"Total de dependencias",insCircularDeps:"Dependencias circulares",insExternalPkgs:"Paquetes externos",insRuleViols:"Violaciones de regla",insAvgComplex:"Complejidad media",insCriticalFiles:"Archivos críticos",
     rulesTitle:"Reglas de Arquitectura",rulesSub:"Jerarquía de capas, violaciones y restricciones estructurales.",
@@ -1211,7 +1329,7 @@ const _TRANSLATIONS = {
     serviceMap:"Carte des Services",serviceMapSub:"Topologie des dépendances et points chauds de risque architectural.",
     archHealth:"Santé de l'Architecture",cycles:"Cycles",layerViol:"Viol. de couche",godFiles:"Fichiers dieu",avgComplex:"Complex. moy.",
     risksAnomalies:"Risques & Anomalies",graphControls:"Contrôles du Graphe",filterByFolder:"Filtrer par dossier",onlyCircular:"Uniquement dépendances circulaires",heatmapMode:"Carte de chaleur (complexité)",
-    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Ajuster",relayout:"Réorganiser",clearHighlight:"Effacer le surlignage",criticalFiles:"Fichiers critiques",
+    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Ajuster",relayout:"Réorganiser",groupByFolder:"Grouper par dossier",showAllFiles:"Afficher tous les fichiers",backToFolders:"Retour aux dossiers",groupedHint:"Groupé par dossier ({n} fichiers). Cliquez sur un dossier pour voir ses fichiers.",folderOpenHint:"Fichiers de {folder}. Utilisez Retour aux dossiers pour revenir.",clearHighlight:"Effacer le surlignage",criticalFiles:"Fichiers critiques",
     insightsTitle:"Rapport d'Architecture",insightsSub:"Analyse générée par IA de la structure du code.",
     insHealthScore:"Score de santé",insFilesAnalyzed:"Fichiers analysés",insTotalDeps:"Total des dépendances",insCircularDeps:"Dépendances circulaires",insExternalPkgs:"Paquets externes",insRuleViols:"Violations de règle",insAvgComplex:"Complexité moyenne",insCriticalFiles:"Fichiers critiques",
     rulesTitle:"Règles d'Architecture",rulesSub:"Hiérarchie des couches, violations et contraintes structurelles.",
@@ -1244,7 +1362,7 @@ const _TRANSLATIONS = {
     serviceMap:"Service-Karte",serviceMapSub:"Abhängigkeitstopologie und architektonische Risikohotspots.",
     archHealth:"Architektur-Gesundheit",cycles:"Zyklen",layerViol:"Schichtverstöße",godFiles:"Gotdateien",avgComplex:"Ø Komplexität",
     risksAnomalies:"Risiken & Anomalien",graphControls:"Graphsteuerung",filterByFolder:"Nach Ordner filtern",onlyCircular:"Nur zirkuläre Abhängigkeiten",heatmapMode:"Heatmap (Komplexität)",
-    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Anpassen",relayout:"Neu anordnen",clearHighlight:"Hervorhebung löschen",criticalFiles:"Kritische Dateien",
+    zoomIn:"Zoom +",zoomOut:"Zoom −",fit:"Anpassen",relayout:"Neu anordnen",groupByFolder:"Nach Ordner gruppieren",showAllFiles:"Alle Dateien anzeigen",backToFolders:"Zurück zu Ordnern",groupedHint:"Nach Ordner gruppiert ({n} Dateien). Klicken Sie auf einen Ordner, um seine Dateien zu sehen.",folderOpenHint:"Dateien in {folder}. Zurück zu Ordnern kehrt zurück.",clearHighlight:"Hervorhebung löschen",criticalFiles:"Kritische Dateien",
     insightsTitle:"Architekturbericht",insightsSub:"KI-generierte Analyse der Codebase-Struktur.",
     insHealthScore:"Gesundheitspunktzahl",insFilesAnalyzed:"Analysierte Dateien",insTotalDeps:"Gesamtabhängigkeiten",insCircularDeps:"Zirkuläre Abhängigkeiten",insExternalPkgs:"Externe Pakete",insRuleViols:"Regelverstöße",insAvgComplex:"Ø Komplexität",insCriticalFiles:"Kritische Dateien",
     rulesTitle:"Architekturregeln",rulesSub:"Schichthierarchie, Verstöße und strukturelle Einschränkungen.",
@@ -1277,7 +1395,7 @@ const _TRANSLATIONS = {
     serviceMap:"服务地图",serviceMapSub:"依赖拓扑和架构风险热点。",
     archHealth:"架构健康度",cycles:"循环",layerViol:"层级违规",godFiles:"上帝文件",avgComplex:"平均复杂度",
     risksAnomalies:"风险与异常",graphControls:"图形控制",filterByFolder:"按文件夹过滤",onlyCircular:"仅循环依赖",heatmapMode:"热力图（复杂度）",
-    zoomIn:"放大",zoomOut:"缩小",fit:"适应",relayout:"重新布局",clearHighlight:"清除高亮",criticalFiles:"关键文件",
+    zoomIn:"放大",zoomOut:"缩小",fit:"适应",relayout:"重新布局",groupByFolder:"按文件夹分组",showAllFiles:"显示所有文件",backToFolders:"返回文件夹",groupedHint:"已按文件夹分组（{n} 个文件）。点击文件夹查看其文件。",folderOpenHint:"{folder} 中的文件。点击返回文件夹返回。",clearHighlight:"清除高亮",criticalFiles:"关键文件",
     insightsTitle:"架构报告",insightsSub:"AI 生成的代码库结构分析。",
     insHealthScore:"健康分数",insFilesAnalyzed:"已分析文件",insTotalDeps:"总依赖数",insCircularDeps:"循环依赖",insExternalPkgs:"外部包",insRuleViols:"规则违规",insAvgComplex:"平均复杂度",insCriticalFiles:"关键文件",
     rulesTitle:"架构规则",rulesSub:"层级结构、违规和结构约束。",
@@ -1596,7 +1714,7 @@ for (const [lang, strings] of Object.entries(toolkit.TOOLKIT_TRANSLATIONS)) {
 toolkit.initToolkit({
   t,
   switchCanvasTab,
-  hasNode: (id) => Boolean(cy && cy.getElementById(id).length),
+  hasNode: (id) => Boolean(reportData?.nodes?.some(n => n.id === id)),
   focusNode: focusGraphNode,
   highlightFiles: highlightGraphFiles,
 });

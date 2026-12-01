@@ -12,6 +12,16 @@ All notable changes to this project are documented in this file.
   health score (34; 39 without them). Folders ending in `.Tests`, `.Test`,
   `.UnitTests`, `.IntegrationTests` or `.Specs` are now skipped like
   `tests/`, and still read for test-to-source mapping.
+- **`archmap context` on big repositories: slow, and led by hub headers.**
+  On a 4,410-file project with a vendored C library, every call took 12.9 s
+  (the analysis itself 1.3 s) and the top results were library headers with
+  scores up to 6.5x the best match: a neighbor's shares from the ~1,100 files
+  importing it were summed. A neighbor's score is now capped at its best
+  matching neighbor's share, so it never outranks the files that bring it in.
+  Only identifiers containing a task term are tokenized (found with
+  `str.find` on the lowercased text), and BM25 length normalisation counts
+  bytes: the same call now takes 2.7 s, with the project's own matching
+  modules first. Rankings on a 242-file C#/TS solution are unchanged.
 - **`explain` called a grade C project "well structured".** The insight said
   "Status: OK - Your architecture looks well structured" from a score of 70,
   while the health grade only calls 75 and up healthy (B); a 4,410-file
@@ -75,6 +85,14 @@ All notable changes to this project are documented in this file.
   cycles still share the 30-point cap, listed as separate drivers). Any other
   use of the other entity (a method call, a static member) keeps it a code
   cycle. C# only for now. `--fail-on-cycles` still counts every cycle.
+- **The web UI opens big graphs grouped by folder.** A 242-file solution's
+  file graph (389 nodes, 1,222 edges) was an unreadable hairball. Above 150
+  files the Graph view now starts with one node per folder, cut at the
+  shallowest depth that gives at least 8 folders (the first segment alone was
+  just the solution's top-level projects), with edges summed per
+  folder pair. Clicking a folder opens its files, or its sub-folders while it
+  still has over 150 files (a 4,410-file project with a vendored C library
+  opens in 0.5 s); a toolbar button switches between folders and all files.
 - `improve` no longer flattens sub-folders of a file that is already in the
   right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
   `auth/api-index.ts`); only `src/`-style wrappers are still dropped.
