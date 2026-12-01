@@ -16,7 +16,8 @@ Termux and air-gapped CI, with the standard library only.
 from __future__ import annotations
 
 import re
-from typing import TypedDict
+import re._parser as _sre_parse  # the stdlib pattern parser (Python 3.11+)
+from typing import Any, TypedDict
 
 from archmap.core.parser._text import strip_comments
 
@@ -25,6 +26,8 @@ class CodeRule(TypedDict):
     id: str
     languages: frozenset[str]
     pattern: re.Pattern[str]
+    # Strings one of which every match contains (``None``: always run).
+    literals: tuple[str, ...] | None
     severity: str
     confidence: float
     cwe: str
@@ -75,6 +78,80 @@ _PY, _JS, _C, _CS, _JAVA, _GO, _RS, _PHP = (
 _SQL = r"""(?i:["'`$]\s*(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s[^\n]*?)"""
 
 
+_MIN_LITERAL = 3
+
+
+def required_literals(pattern: str) -> tuple[str, ...] | None:
+    """Strings one of which every match of ``pattern`` contains, or ``None``.
+
+    Walks the parsed pattern for its first run of required literal characters
+    (zero-width assertions such as ``\b`` or a lookbehind do not break a run;
+    an optional or variable part does), expanding a group of alternatives into
+    one string per branch. ``None`` when no such run is at least
+    ``_MIN_LITERAL`` characters long or the pattern ignores case. A file that
+    contains none of the strings cannot match, so the rule is skipped: a
+    leading lookbehind keeps the regex engine from jumping to the literal, and
+    six such C rules took 10.6 s on a 70 MB repository for 46 matches.
+    """
+    try:
+        parsed = _sre_parse.parse(pattern)
+    except re.error:
+        return None
+    if parsed.state.flags & re.IGNORECASE:
+        return None
+    current: set[str] = {""}
+    for op, av in parsed:
+        if op is _sre_parse.LITERAL:
+            current = {text + chr(av) for text in current}
+            continue
+        if op in (_sre_parse.AT, _sre_parse.ASSERT, _sre_parse.ASSERT_NOT):
+            continue
+        branch = _group_literals(op, av)
+        if branch is not None:
+            strings, whole = branch
+            current = {text + more for text in current for more in strings}
+            if whole:
+                continue
+        if min(map(len, current)) >= _MIN_LITERAL:
+            return tuple(sorted(current))
+        current = {""}
+    if min(map(len, current)) >= _MIN_LITERAL:
+        return tuple(sorted(current))
+    return None
+
+
+def _group_literals(op: Any, av: Any) -> tuple[set[str], bool] | None:
+    """Leading literal run of each alternative of a group, and whether all are pure literals.
+
+    The parser flattens ``(?:a|b)`` into a bare ``BRANCH``; a capturing group
+    is a ``SUBPATTERN`` around one.
+    """
+    if op is _sre_parse.BRANCH:
+        alternatives = av[1]
+    elif op is _sre_parse.SUBPATTERN:
+        _group, add_flags, _del_flags, body = av
+        if add_flags & re.IGNORECASE:
+            return None
+        items = list(body)
+        if len(items) == 1 and items[0][0] is _sre_parse.BRANCH:
+            alternatives = items[0][1][1]
+        else:
+            alternatives = [body]
+    else:
+        return None
+    strings: set[str] = set()
+    whole = True
+    for alternative in alternatives:
+        run = ""
+        for item_op, value in alternative:
+            if item_op is not _sre_parse.LITERAL:
+                whole = False
+                break
+            run += chr(value)
+        strings.add(run)
+    return strings, whole
+
+
 def _rule(
     rule_id: str,
     languages: frozenset[str],
@@ -89,6 +166,7 @@ def _rule(
         "id": rule_id,
         "languages": languages,
         "pattern": re.compile(pattern, re.MULTILINE),
+        "literals": required_literals(pattern),
         "severity": severity,
         "confidence": confidence,
         "cwe": cwe,
@@ -627,6 +705,9 @@ def scan_code(path: str, source: str) -> list[CodeMatch]:
 
     for rule in CODE_RULES:
         if language not in rule["languages"]:
+            continue
+        literals = rule["literals"]
+        if literals is not None and not any(literal in code for literal in literals):
             continue
         for found in rule["pattern"].finditer(code):
             rule_id = _refine(rule["id"], code, found)
