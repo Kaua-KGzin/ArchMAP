@@ -182,3 +182,32 @@ def test_percentile():
     assert percentile([1, 2, 3], -0.1) == 1
     assert percentile([1, 2, 3], 1.5) == 3
     assert percentile([1, 2, 3], 0.5) == 2
+
+
+def test_discover_source_files_skips_dotnet_test_projects(tmp_path):
+    """.NET keeps tests in projects of their own, which are skipped like ``tests/``.
+
+    Field test: a 242-file solution had 46 files from ``Archlab.Backend.Tests``
+    in the graph, and they were 10 of its 26 god modules.
+    """
+    kept = tmp_path / "Acme.Api" / "SaleService.cs"
+    kept.parent.mkdir()
+    kept.write_text("class SaleService {}")
+    for project in ("Acme.Api.Tests", "Acme.UnitTests", "Acme.IntegrationTests"):
+        (tmp_path / project).mkdir()
+        (tmp_path / project / "SaleServiceTests.cs").write_text("class T {}")
+
+    assert discover_source_files(tmp_path) == [kept]
+    assert should_ignore_parts(["Acme.Api.Tests", "SaleServiceTests.cs"]) is True
+    assert should_ignore_parts(["Acme.Api", "SaleService.cs"]) is False
+
+
+def test_discover_test_files_walks_dotnet_test_projects(tmp_path):
+    from archmap.core.analyzer.test_mapping import discover_test_files
+
+    (tmp_path / "Acme.Api").mkdir()
+    (tmp_path / "Acme.Api" / "SaleService.cs").write_text("class SaleService {}")
+    (tmp_path / "Acme.Api.Tests").mkdir()
+    (tmp_path / "Acme.Api.Tests" / "SaleServiceTests.cs").write_text("class T {}")
+
+    assert set(discover_test_files(tmp_path)) == {"Acme.Api.Tests/SaleServiceTests.cs"}

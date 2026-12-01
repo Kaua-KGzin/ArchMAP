@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- **.NET test projects counted as production code.** `tests/` was skipped,
+  but a test project such as `Acme.Api.Tests/` was not, so its files entered
+  the graph. On a 242-file C#/TypeScript solution, 46 test files were 10 of
+  the 26 god modules and 7 of the 27 dependency explosions, and lowered the
+  health score (34; 39 without them). Folders ending in `.Tests`, `.Test`,
+  `.UnitTests`, `.IntegrationTests` or `.Specs` are now skipped like
+  `tests/`, and still read for test-to-source mapping.
 - **`archmap context` on big repositories: slow, and led by hub headers.**
   On a 4,410-file project with a vendored C library, every call took 12.9 s
   (the analysis itself 1.3 s) and the top results were library headers with
@@ -62,6 +69,17 @@ All notable changes to this project are documented in this file.
   no moves.
 
 ### Changed
+- **EF Core entity cycles weighed like code cycles.** Entities that reference
+  each other from both ends of a relation (`Sale.Customer` /
+  `Customer.Sales`) form a dependency cycle, the intended shape of an EF
+  model. On a 242-file C#/TypeScript solution they were 3 of 6 cycles, each a
+  high-severity finding. A cycle whose members are linked only by
+  auto-property navigation properties is now an *entity navigation cycle*:
+  `kind: "entity"` in `cycleDetails`, `metrics.entityCycleCount`, a
+  low-severity finding, and 3 health points instead of 12 (code and entity
+  cycles still share the 30-point cap, listed as separate drivers). Any other
+  use of the other entity (a method call, a static member) keeps it a code
+  cycle. C# only for now. `--fail-on-cycles` still counts every cycle.
 - `improve` no longer flattens sub-folders of a file that is already in the
   right group (`src/auth/api/index.ts` stays `auth/api/index.ts` instead of
   `auth/api-index.ts`); only `src/`-style wrappers are still dropped.

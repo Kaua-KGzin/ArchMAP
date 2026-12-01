@@ -21,14 +21,13 @@ from typing import Any
 from archmap.types import Finding
 from archmap.utils.file_utils import (
     SUPPORTED_EXTENSIONS,
+    TEST_PROJECT_SUFFIXES,
     normalize_file_id,
     to_file_id,
     walk_project_files,
 )
 
 TEST_DIR_NAMES = frozenset({"tests", "test", "__tests__", "spec", "specs"})
-# .NET puts tests in a project of their own: `Acme.Api.Tests`, `Acme.UnitTests`.
-_TEST_PROJECT_SUFFIXES = (".tests", ".test", ".unittests", ".integrationtests", ".specs")
 
 # Stem extractors, tried in order; each returns the name of the file under test.
 _STEM_PATTERNS = (
@@ -47,7 +46,7 @@ _UNTESTED_CONFIDENCE = 0.7
 
 def _is_test_dir(name: str) -> bool:
     folded = name.casefold()
-    return folded in TEST_DIR_NAMES or folded.endswith(_TEST_PROJECT_SUFFIXES)
+    return folded in TEST_DIR_NAMES or folded.endswith(TEST_PROJECT_SUFFIXES)
 
 
 def is_test_file(file_id: str) -> bool:
@@ -76,7 +75,7 @@ def discover_test_files(
         project_root,
         analysis.get("ignore_dirs") or None,
         respect_gitignore=bool(analysis.get("respect_gitignore", True)),
-        unignore=TEST_DIR_NAMES,
+        unignore=TEST_DIR_NAMES | set(TEST_PROJECT_SUFFIXES),
     ):
         if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
             continue
