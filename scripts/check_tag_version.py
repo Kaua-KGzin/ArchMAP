@@ -4,7 +4,7 @@ Run by the release workflows before anything is built or published:
 
     python scripts/check_tag_version.py "$GITHUB_REF_NAME"
 
-``v1.4.2`` must match ``__version__ = "1.4.2"`` in ``src/archmap/__init__.py``.
+``v1.4.2`` must match ``__version__ = "1.4.2"`` in ``src/archmap/_version.py``.
 Without this check a tag cut before the version bump builds the previous
 version, and the PyPI step silently skips the upload (``skip-existing``).
 Stdlib only, and the package is not imported, so it runs before any install.
@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-INIT = Path(__file__).resolve().parent.parent / "src" / "archmap" / "__init__.py"
+INIT = Path(__file__).resolve().parent.parent / "src" / "archmap" / "_version.py"
 VERSION_RE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.MULTILINE)
 
 

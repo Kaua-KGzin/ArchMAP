@@ -61,7 +61,7 @@ code-arch = "archmap.cli.main:main"
 archmap-check = "archmap.cli.check:main"
 
 [tool.hatch.version]
-path = "src/archmap/__init__.py"
+path = "src/archmap/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/archmap"]

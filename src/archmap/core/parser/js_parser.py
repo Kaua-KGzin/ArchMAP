@@ -39,7 +39,7 @@ class JSParser(ParserPlugin):
     def resolve(
         self, import_entries: list[Any], file_id: str, file_ids: set[str], **kwargs: Any
     ) -> list[Dependency]:
-        from archmap.core.parser import _resolve_js_ts_dependency, _tsconfig_aliases_for
+        from archmap.core.parser.resolvers import _resolve_js_ts_dependency, _tsconfig_aliases_for
 
         aliases = _tsconfig_aliases_for(file_id, kwargs.get("get_file_content"))
 
@@ -55,7 +55,7 @@ class JSParser(ParserPlugin):
         """Stylesheet/asset imports are handled by the bundler, not unresolved code."""
         from pathlib import PurePosixPath
 
-        from archmap.core.parser import ASSET_EXTENSIONS
+        from archmap.core.parser.resolvers import ASSET_EXTENSIONS
 
         if not isinstance(entry, str):
             return False

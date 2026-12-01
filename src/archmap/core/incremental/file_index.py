@@ -70,7 +70,7 @@ def _grammar_versions() -> dict[str, str]:
 
 def environment_key(config: Mapping[str, Any]) -> str:
     """Hash of everything that can change ``parser.parse`` output."""
-    from archmap import __version__
+    from archmap._version import __version__
 
     analysis = config.get("analysis") if isinstance(config, Mapping) else None
     if isinstance(analysis, Mapping):

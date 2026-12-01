@@ -2,18 +2,20 @@ from pathlib import Path
 
 from archmap.config import default_project_config
 from archmap.core.parser import (
-    _extract_package_name,
-    _infer_rust_source_root,
     _load_source_map,
     _resolve_dependencies,
-    _resolve_js_ts_dependency,
-    _resolve_python_dependency,
-    _resolve_rust_dependency,
-    _safe_norm_join,
     parse_project,
 )
 from archmap.core.parser.bootstrap import ensure_default_registry, register_core_parsers
 from archmap.core.parser.registry import LanguageRegistry, registry
+from archmap.core.parser.resolvers import (
+    _extract_package_name,
+    _infer_rust_source_root,
+    _resolve_js_ts_dependency,
+    _resolve_python_dependency,
+    _resolve_rust_dependency,
+    _safe_norm_join,
+)
 from archmap.core.parser.ts_parser import TSParser
 
 

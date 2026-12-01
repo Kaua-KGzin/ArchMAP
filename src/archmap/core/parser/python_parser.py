@@ -32,10 +32,13 @@ class PythonParser(ParserPlugin):
         from archmap.core.parser.resolvers import _resolve_python_dependency
 
         extra_roots = tuple(kwargs.get("python_search_roots") or ())
+        root_package = kwargs.get("python_root_package")
         resolved: list[Dependency] = []
         for entry in import_entries:
             if isinstance(entry, dict):
-                resolved.extend(_resolve_python_dependency(entry, file_id, file_ids, extra_roots))
+                resolved.extend(
+                    _resolve_python_dependency(entry, file_id, file_ids, extra_roots, root_package)
+                )
         return resolved
 
 

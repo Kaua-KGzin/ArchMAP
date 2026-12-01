@@ -34,7 +34,7 @@ Branches are short-lived: delete them once their pull request is merged.
 ## Release process
 
 1. Open `release/<version>` from `main`. It bumps `__version__` in
-   `src/archmap/__init__.py` and renames `[Unreleased]` in both changelogs to
+   `src/archmap/_version.py` and renames `[Unreleased]` in both changelogs to
    `[<version>] - <date>`.
 2. Run the full quality gate: `ruff`, `mypy`, `pytest`, a smoke analysis, and
    the executable smoke test.
